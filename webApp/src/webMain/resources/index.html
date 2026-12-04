@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--
+      The page itself is drawn by Compose onto a canvas, which search engines and link
+      previews can't read. Everything they need comes from these tags, so keep them in
+      step with content/Portfolio.kt.
+    -->
+    <title>Soumen Pal — Mobile engineer</title>
+    <meta name="description" content="Soumen Pal builds mobile apps and the SDKs other apps stand on, including Beacon SDK at Zynetic. Android, iOS and Kotlin Multiplatform.">
+    <meta name="author" content="Soumen Pal">
+    <meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151B24" media="(prefers-color-scheme: dark)">
+    <!-- Paint the loading sheet in the theme the visitor last picked, before anything else loads. -->
+    <script>try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Soumen Pal — Mobile engineer">
+    <meta property="og:description" content="I build the layers apps stand on: Beacon SDK, a BLE stack for EV chargers, shipped apps and side projects.">
+    <meta property="og:url" content="[https://your-domain.dev]">
+    <meta name="twitter:card" content="summary">
+    <link type="text/css" rel="stylesheet" href="styles.css">
+    <link rel="preload" href="webApp.js" as="script">
+</head>
+<body>
+    <!-- Compose draws the page into this element. -->
+    <div id="app"></div>
+    <!--
+      Loading screen: a small drawing sheet that draws itself while the app downloads and starts.
+      It sits above the Compose canvas until the app calls hideHtmlLoader() once its fonts are
+      ready, then fades out and is removed.
+    -->
+    <div id="loader" class="loader" role="status" aria-label="Loading the portfolio">
+        <div id="sheet" class="sheet" aria-hidden="true"></div>
+        <p>Drawing the sheet…</p>
+    </div>
+    <script>
+        // The sheet is drawn from thin HTML strokes that scale into place. Only transform and
+        // opacity animate, so the browser runs the drawing on its compositor thread and it stays
+        // smooth while the app's script and Wasm start up on the main thread. (Animating SVG
+        // stroke-dashoffset, as before, stalls every time the main thread is busy.)
+        (function () {
+            var W = 240, H = 170;                     // drawing units, like an SVG viewBox
+            var CYCLE = 3200, DRAWN = 0.4, FADE = 0.85;  // ms per loop; fraction drawn by, fade from
+            var EASE = 'cubic-bezier(.45,.05,.35,1)';
+            var sheet = document.getElementById('sheet');
+            var still = !sheet.animate ||
+                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+            function pct(v, of) { return (v / of * 100) + '%'; }
+            function rect(x, y, w, h) { return [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]]; }
+            function loop(el, frames, delay) {
+                if (!still) el.animate(frames, { duration: CYCLE, delay: delay, iterations: Infinity, fill: 'backwards' });
+            }
+            function hold(transform) {
+                return [{ transform: transform, opacity: 1, offset: FADE }, { transform: transform, opacity: 0, offset: 1 }];
+            }
+
+            // One stroke from (x1, y1) to (x2, y2): a bar pivoted on its start point that grows
+            // along its length between [from] and [to] of the loop. Square caps, like the SVG had.
+            function stroke(seg, width, red, delay, from, to) {
+                var dx = seg[2] - seg[0], dy = seg[3] - seg[1];
+                var rot = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI) + 'deg)';
+                var el = document.createElement('i');
+                if (red) el.className = 'red';
+                el.style.cssText =
+                    'left:calc(' + pct(seg[0], W) + ' - ' + width / 2 + 'px);' +
+                    'top:calc(' + pct(seg[1], H) + ' - ' + width / 2 + 'px);' +
+                    'width:calc(' + pct(Math.sqrt(dx * dx + dy * dy), W) + ' + ' + width + 'px);' +
+                    'height:' + width + 'px;transform-origin:' + width / 2 + 'px 50%;transform:' + rot;
+                sheet.appendChild(el);
+                loop(el, [
+                    { transform: rot + ' scaleX(0)', opacity: 1, offset: 0 },
+                    { transform: rot + ' scaleX(0)', opacity: 1, offset: from, easing: EASE },
+                    { transform: rot + ' scaleX(1)', opacity: 1, offset: to },
+                ].concat(hold(rot + ' scaleX(1)')), delay);
+            }
+
+            // A shape's segments are drawn one after another, the pen's time shared by length.
+            function shape(segments, width, red, delay) {
+                var total = 0, done = 0;
+                segments.forEach(function (g) { total += Math.sqrt(Math.pow(g[2] - g[0], 2) + Math.pow(g[3] - g[1], 2)); });
+                segments.forEach(function (g) {
+                    var len = Math.sqrt(Math.pow(g[2] - g[0], 2) + Math.pow(g[3] - g[1], 2));
+                    stroke(g, width, red, delay, DRAWN * done / total, DRAWN * (done + len) / total);
+                    done += len;
+                });
+            }
+
+            // [start delay ms, stroke width px, redline?, shapes drawn side by side]
+            [
+                [0, 1.5, false, [rect(4, 4, 232, 162)]],                                     // sheet
+                [150, 1, false, [[[4, 142, 236, 142]], [[160, 142, 160, 166]]]],             // title block
+                [300, 1, true, [[[24, 22, 216, 22]],                                         // dimension line
+                    [[24, 18, 24, 26], [216, 18, 216, 26], [24, 22, 30, 19], [24, 22, 30, 25], [216, 22, 210, 19], [216, 22, 210, 25]]]],
+                [450, 1.5, false, [rect(24, 36, 56, 20), rect(92, 36, 56, 20), rect(160, 36, 56, 20)]],  // apps
+                [600, 1, false, [[[52, 56, 52, 68], [120, 56, 120, 68], [188, 56, 188, 68]]]],
+                [700, 2.2, true, [rect(24, 68, 124, 22)]],                                   // Beacon SDK
+                [950, 1, false, [[[52, 90, 52, 102], [120, 90, 120, 102], [188, 90, 188, 102]]]],
+                [1050, 1.5, false, [rect(24, 102, 56, 20), rect(92, 102, 56, 20), rect(160, 102, 56, 20)]],  // platforms
+            ].forEach(function (group) {
+                group[3].forEach(function (segments) { shape(segments, group[1], group[2], group[0]); });
+            });
+
+            // Beacon's callout ring pops in; the planned SDK's dashed box fades in.
+            var ring = document.createElement('i');
+            ring.className = 'ring';
+            ring.style.cssText = 'left:' + pct(130, W) + ';top:' + pct(73, H) + ';width:' + pct(12, W);
+            sheet.appendChild(ring);
+            loop(ring, [
+                { transform: 'scale(0)', opacity: 1, offset: 0 },
+                { transform: 'scale(1)', opacity: 1, offset: 0.25, easing: 'cubic-bezier(.3,1.5,.5,1)' },
+            ].concat(hold('scale(1)')), 850);
+            var planned = document.createElement('i');
+            planned.className = 'dash';
+            planned.style.cssText = 'left:' + pct(160, W) + ';top:' + pct(68, H) + ';width:' + pct(56, W) + ';height:' + pct(22, H);
+            sheet.appendChild(planned);
+            loop(planned, [
+                { transform: 'none', opacity: 0, offset: 0 },
+                { transform: 'none', opacity: 0, offset: 0.2 },
+                { transform: 'none', opacity: 1, offset: 0.4 },
+            ].concat(hold('none')), 850);
+
+            // Start the app once the loader has had a frame to get going: its animations then run
+            // on the compositor, and the app's start-up work can't hold up the loader's first frame.
+            var started = false;
+            function startApp() {
+                if (started) return;
+                started = true;
+                var app = document.createElement('script');
+                app.src = 'webApp.js';
+                document.body.appendChild(app);
+            }
+            requestAnimationFrame(function () { requestAnimationFrame(startApp); });
+            setTimeout(startApp, 100);  // background tabs get no animation frames
+        })();
+    </script>
+    <noscript>
+        <style>.loader { display: none; }</style>
+        <h1>Soumen Pal — Mobile engineer</h1>
+        <p>This portfolio is a Compose Multiplatform app and needs JavaScript.
+           Email <a href="mailto:soumenpal3241@gmail.com">soumenpal3241@gmail.com</a>, or find me on
+           <a href="https://github.com/SOUMEN-PAL">GitHub</a> and
+           <a href="https://www.linkedin.com/in/soumen-pal-a8598b245/">LinkedIn</a>.</p>
+    </noscript>
+</body>
+</html>

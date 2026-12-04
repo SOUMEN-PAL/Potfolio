@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "portfolio-dist",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "webApp/build/dist/wasmJs/productionExecutable"],
+      "port": 8765
+    },
+    {
+      "name": "portfolio-dev",
+      "runtimeExecutable": "./gradlew",
+      "runtimeArgs": [":webApp:wasmJsBrowserDevelopmentRun", "--continuous"],
+      "port": 8080
+    }
+  ]
+}
