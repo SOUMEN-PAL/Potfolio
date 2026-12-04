@@ -31,6 +31,9 @@ import com.devbot.potfolio.ui.BlueprintSketch
 import com.devbot.potfolio.ui.Grid
 import com.devbot.potfolio.ui.LinkArea
 import com.devbot.potfolio.ui.LinkTarget
+import com.devbot.potfolio.ui.LocalNavigator
+import com.devbot.potfolio.ui.anchor
+import com.devbot.potfolio.ui.cardTarget
 import com.devbot.potfolio.ui.SectionHeading
 import com.devbot.potfolio.ui.SheetSection
 import com.devbot.potfolio.ui.Txt
@@ -64,11 +67,13 @@ fun ProjectsSection(projects: List<Project>, kicker: String, title: String) {
 @Composable
 private fun ProjectCard(project: Project) {
     val type = LocalType.current
-    LinkArea(LinkTarget.Url(project.url), Modifier.fillMaxWidth()) { hovered ->
+    // Fig. 0 links here; the name lights up for a moment when it does.
+    val arrived = LocalNavigator.current.arrived == project.cardTarget
+    LinkArea(LinkTarget.Url(project.url), Modifier.fillMaxWidth().anchor(project.cardTarget)) { hovered ->
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Thumbnail(project)
             Txt("${project.code} · ${project.year}", type.monoSmall, color = if (project.isThisSite) Drafting.Redline else Drafting.InkMuted)
-            Txt(project.name, type.title, color = if (hovered) Drafting.Redline else Drafting.Ink)
+            Txt(project.name, type.title, color = if (hovered || arrived) Drafting.Redline else Drafting.Ink)
             Txt(project.summary, type.body, color = Drafting.InkMuted)
             Txt(project.stack + if (project.url != null) " ↗" else "", type.mono)
         }

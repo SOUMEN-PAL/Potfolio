@@ -16,6 +16,13 @@ The page is drawn on a canvas, so search engines and link previews only see the 
 `<meta>` tags in [`webApp/src/webMain/resources/index.html`](./webApp/src/webMain/resources/index.html).
 Keep those in step with `Portfolio.kt`.
 
+Fig. 0 is the page's index: every chapter has a numbered marker on its year band (set in
+`glance.chapters`), and its phones, store icons, milestones and job link to their place further
+down. Each project there is a small phone showing one screen from the project's creative, cut
+out as `project_<name>_screen_light.webp` and `…_dark.webp`. When a creative changes, cut them
+again with `python3 scripts/cut-glance-screens.py` (it needs Pillow); the script says which
+phone each screen comes from.
+
 ## Where things are
 
 | Path (under `shared/src/commonMain/kotlin/com/devbot/potfolio/`) | What it holds |
@@ -24,7 +31,7 @@ Keep those in step with `Portfolio.kt`.
 | `theme/Theme.kt` | Colours, the two bundled typefaces and every text style; `Metrics.fluid()` mirrors CSS `clamp()` |
 | `construction/ConstructionLines.kt` | `Modifier.construction(label)`, `DimensionLine`, `ConstructionSpacer` and the on/off state |
 | `ui/` | Rules, grid paper, hatching, links, `Split` (row that stacks on phones) and `Grid` |
-| `sections/` | One file per section: title block, story, Fig. 1, SDKs, work, projects, experience, notes, contact |
+| `sections/` | One file per section: title block, story, Fig. 0 (the index), Fig. 1, SDKs, work, projects, experience, notes, contact |
 
 Fonts live in `shared/src/commonMain/composeResources/font/`: Inter Tight (400, 500, 700, 800) and
 IBM Plex Mono (400), both under the SIL Open Font License.
