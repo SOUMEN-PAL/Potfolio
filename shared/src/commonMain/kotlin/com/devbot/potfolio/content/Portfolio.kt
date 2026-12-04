@@ -11,6 +11,24 @@ import potfolio.shared.generated.resources.ev_screen_4
 import potfolio.shared.generated.resources.ops_screen_1
 import potfolio.shared.generated.resources.ops_screen_2
 import potfolio.shared.generated.resources.ops_screen_3
+import potfolio.shared.generated.resources.project_apylock_dark
+import potfolio.shared.generated.resources.project_apylock_light
+import potfolio.shared.generated.resources.project_calculator_dark
+import potfolio.shared.generated.resources.project_calculator_light
+import potfolio.shared.generated.resources.project_country_quiz_dark
+import potfolio.shared.generated.resources.project_country_quiz_light
+import potfolio.shared.generated.resources.project_quotify_dark
+import potfolio.shared.generated.resources.project_quotify_light
+import potfolio.shared.generated.resources.project_stock_up_dark
+import potfolio.shared.generated.resources.project_stock_up_light
+import potfolio.shared.generated.resources.project_this_website_dark
+import potfolio.shared.generated.resources.project_this_website_light
+import potfolio.shared.generated.resources.project_tip_calculator_dark
+import potfolio.shared.generated.resources.project_tip_calculator_light
+import potfolio.shared.generated.resources.project_unit_converter_dark
+import potfolio.shared.generated.resources.project_unit_converter_light
+import potfolio.shared.generated.resources.project_veggito_dark
+import potfolio.shared.generated.resources.project_veggito_light
 
 /*
  * Everything the page says lives in this file. Replace the [bracketed] placeholders
@@ -89,10 +107,18 @@ data class Project(
     val summary: String,
     val stack: String,
     val url: String?,
-    /** The blueprint drawing shown for this project. */
+    /** The blueprint drawing shown for this project when it has no [creative]. */
     val sketch: Sketch? = null,
     val isThisSite: Boolean = false,
+    /** Screens from the running app, laid out on a drawing sheet; shown in place of the sketch. */
+    val creative: Creative? = null,
 )
+
+/**
+ * A project's creative: its screens, captured from the app running on a Pixel emulator, on a
+ * small drawing sheet. One per palette, so a dark page never shows a light card.
+ */
+data class Creative(val light: DrawableResource, val dark: DrawableResource)
 
 /** Which side project a blueprint illustration shows (drawn in ui/Illustrations.kt). */
 enum class Sketch { Calculator, Quiz, UnitConverter, TipCalculator, Quotes, Marketplace, Stocks, AppLock, Backend }
@@ -458,23 +484,31 @@ val Me = Portfolio(
     ),
     firstApps = listOf(
         Project("1.1", "Calculator", "2023", "The classic first app: a calculator in Kotlin with XML views.", "Kotlin · Views · repo",
-            "https://github.com/SOUMEN-PAL/Calculator", Sketch.Calculator),
+            "https://github.com/SOUMEN-PAL/Calculator", Sketch.Calculator,
+            creative = Creative(Res.drawable.project_calculator_light, Res.drawable.project_calculator_dark)),
         Project("1.2", "Country Quiz", "2023", "Pick a name, answer the flags, get a score.", "Kotlin · Views · repo",
-            "https://github.com/SOUMEN-PAL/Country-Quiz-App", Sketch.Quiz),
+            "https://github.com/SOUMEN-PAL/Country-Quiz-App", Sketch.Quiz,
+            creative = Creative(Res.drawable.project_country_quiz_light, Res.drawable.project_country_quiz_dark)),
         Project("1.3", "Unit Converter", "Dec 2023", "My first app in Jetpack Compose.", "Kotlin · Compose · repo",
-            "https://github.com/SOUMEN-PAL/Unit-Converter", Sketch.UnitConverter),
+            "https://github.com/SOUMEN-PAL/Unit-Converter", Sketch.UnitConverter,
+            creative = Creative(Res.drawable.project_unit_converter_light, Res.drawable.project_unit_converter_dark)),
     ),
     learningProjects = listOf(
         Project("2.1", "Tip Calculator", "Feb 2024", "Compose, Material 3 and MVVM — the first README where I explained my architecture.",
-            "Compose · MVVM · repo", "https://github.com/SOUMEN-PAL/Tip-Calculator", Sketch.TipCalculator),
+            "Compose · MVVM · repo", "https://github.com/SOUMEN-PAL/Tip-Calculator", Sketch.TipCalculator,
+            creative = Creative(Res.drawable.project_tip_calculator_light, Res.drawable.project_tip_calculator_dark)),
         Project("2.2", "QUOTIFY", "Jun 2024", "Quotes that still load offline: Retrofit for the network, Room for the cache, StateFlow in between.",
-            "Retrofit · Room · repo", "https://github.com/SOUMEN-PAL/QUOTIFY", Sketch.Quotes),
+            "Retrofit · Room · repo", "https://github.com/SOUMEN-PAL/QUOTIFY", Sketch.Quotes,
+            creative = Creative(Res.drawable.project_quotify_light, Res.drawable.project_quotify_dark)),
         Project("2.3", "Veggito", "Sep 2024", "A farmer-to-consumer marketplace with a farmers' portal, cart and Google sign-in — our Smart India Hackathon 2024 entry.",
-            "Kotlin · SIH 2024 · repo", "https://github.com/SOUMEN-PAL/Veggito", Sketch.Marketplace),
+            "Kotlin · SIH 2024 · repo", "https://github.com/SOUMEN-PAL/Veggito", Sketch.Marketplace,
+            creative = Creative(Res.drawable.project_veggito_light, Res.drawable.project_veggito_dark)),
         Project("2.4", "STOCK UP", "Oct 2024", "Search stocks across NYSE, BSE and NSE by symbol — built to handle every screen size and every error state.",
-            "Compose · repo", "https://github.com/SOUMEN-PAL/STOCKUP", Sketch.Stocks),
+            "Compose · repo", "https://github.com/SOUMEN-PAL/STOCKUP", Sketch.Stocks,
+            creative = Creative(Res.drawable.project_stock_up_light, Res.drawable.project_stock_up_dark)),
         Project("2.5", "ApyLock", "Nov 2024", "Locks the apps that pull you away. My most-starred repo, and a hard lesson in Android's accessibility service.",
-            "Kotlin · Android · repo", "https://github.com/SOUMEN-PAL/ApyLock", Sketch.AppLock),
+            "Kotlin · Android · repo", "https://github.com/SOUMEN-PAL/ApyLock", Sketch.AppLock,
+            creative = Creative(Res.drawable.project_apylock_light, Res.drawable.project_apylock_dark)),
     ),
     firstPr = Milestone(
         title = "Kiwix Android #4217",
@@ -617,9 +651,9 @@ val Me = Portfolio(
             playStoreUrl = "https://play.google.com/store/apps/details?id=org.zynetic.engineerapp",
             icon = Res.drawable.app_ops_icon,
             screens = listOf(
-                Screenshot(Res.drawable.ops_screen_1, 323f / 720f),
-                Screenshot(Res.drawable.ops_screen_2, 324f / 720f),
-                Screenshot(Res.drawable.ops_screen_3, 323f / 720f),
+                Screenshot(Res.drawable.ops_screen_1, 648f / 1440f),
+                Screenshot(Res.drawable.ops_screen_2, 648f / 1440f),
+                Screenshot(Res.drawable.ops_screen_3, 648f / 1440f),
             ),
         ),
         ShippedApp(
@@ -637,7 +671,8 @@ val Me = Portfolio(
         Project("7.1", "BookAMovie", "Aug 2026", "A multi-module Spring Boot backend with JWT sessions and role-based access.",
             "Java 17 · Spring Boot · repo", "https://github.com/SOUMEN-PAL/BookAMovie", Sketch.Backend),
         Project("7.2", "This website", "2026", "Compose Multiplatform compiled to Kotlin/Wasm. Flip \"Construction lines\" at the top to see how it's laid out.",
-            "Compose · Kotlin/Wasm", null, isThisSite = true),
+            "Compose · Kotlin/Wasm", null, isThisSite = true,
+            creative = Creative(Res.drawable.project_this_website_light, Res.drawable.project_this_website_dark)),
     ),
     writing = listOf(
         Entry(
