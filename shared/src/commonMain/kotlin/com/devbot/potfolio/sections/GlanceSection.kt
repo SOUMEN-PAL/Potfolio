@@ -28,9 +28,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +94,7 @@ import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.anchor
 import com.devbot.potfolio.ui.cardTarget
 import com.devbot.potfolio.ui.entryTarget
+import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
@@ -393,7 +397,7 @@ private fun PhoneCard(project: Project, index: Int, cols: YearColumns, modifier:
             .width(cols.unit)
             .graphicsLayer {
                 // Each phone arrives a beat after the one before it.
-                val shown = ((reveal() - 0.05f - index * 0.03f) / 0.3f).coerceIn(0f, 1f)
+                val shown = ((reveal() - 0.05f - index * PhoneStagger) / 0.3f).coerceIn(0f, 1f)
                 alpha = shown
                 translationY = (1f - shown) * 12.dp.toPx()
             }
@@ -412,7 +416,7 @@ private fun PhoneCard(project: Project, index: Int, cols: YearColumns, modifier:
                 .padding(Bezel),
         ) {
             if (screen != null) {
-                ScreenImage(screen, project.name, Modifier.fillMaxSize().clip(RoundedCornerShape(cols.phoneW * 0.13f)))
+                ScreenImage(screen, project.name, index, Modifier.fillMaxSize().clip(RoundedCornerShape(cols.phoneW * 0.13f)))
             } else {
                 ServerGlyph(Modifier.fillMaxSize())
             }
@@ -430,22 +434,41 @@ private fun PhoneCard(project: Project, index: Int, cols: YearColumns, modifier:
     }
 }
 
-/** The screen for the page's palette. Both load once the figure starts to come into view. */
+/**
+ * The screen for the page's palette. Decoding all of them at once cost the figure a dropped frame
+ * as it came into view, so each phone loads its screen just as it starts to fade in (they arrive one
+ * after another), and the other palette's a moment later, one phone at a time, so switching theme
+ * still never waits.
+ */
 @Composable
-private fun ScreenImage(screen: Screen, name: String, modifier: Modifier) {
+private fun ScreenImage(screen: Screen, name: String, index: Int, modifier: Modifier) {
     val reveal = LocalRevealProgress.current
     // Checked on every frame of the reveal; computedStateOf re-checks without derivedStateOf's caching cost.
-    val inView by remember { computedStateOf { reveal() > 0f } }
+    val inView by remember(index) { computedStateOf { reveal() > index * PhoneStagger } }
     if (!inView) return
-    val light = painterResource(screen.light)
-    val dark = painterResource(screen.dark)
+    var bothPalettes by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(OtherPaletteDelayMs + index * OtherPaletteStepMs)
+        bothPalettes = true
+    }
+    val dark = Drafting.current.isDark
+    val shown = painterResource(if (dark) screen.dark else screen.light)
+    // Loaded, not drawn: it's ready in the resource cache for when the theme switches.
+    if (bothPalettes) painterResource(if (dark) screen.light else screen.dark)
     Image(
-        painter = if (Drafting.current.isDark) dark else light,
+        painter = shown,
         contentDescription = "$name, its main screen",
         modifier = modifier,
         contentScale = ContentScale.Crop,
     )
 }
+
+/** How far into the figure's reveal each phone starts after the one before it. */
+private const val PhoneStagger = 0.03f
+
+/** When the other palette's screens start loading, and the gap between one phone's and the next. */
+private const val OtherPaletteDelayMs = 1500L
+private const val OtherPaletteStepMs = 120L
 
 /** Three rack units, for a project that's a backend rather than an app. */
 @Composable
