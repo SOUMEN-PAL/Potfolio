@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextLayoutResult
@@ -157,7 +156,7 @@ fun DimensionLine(label: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A vertical gap that, with construction lines on, shows as a dashed box naming itself. */
+/** A vertical gap that, with construction lines on, names itself (no box around it). */
 @Composable
 fun ConstructionSpacer(height: Dp, label: String = "Spacer(${height.value.toInt()}.dp)") {
     val lines = LocalConstructionLines.current
@@ -170,13 +169,6 @@ fun ConstructionSpacer(height: Dp, label: String = "Spacer(${height.value.toInt(
             .height(height)
             .drawBehind {
                 if (!lines.visible) return@drawBehind
-                val s = 1.dp.toPx()
-                drawRect(
-                    color = Drafting.Redline,
-                    topLeft = Offset(s / 2, s / 2),
-                    size = Size(size.width - s, size.height - s),
-                    style = Stroke(s, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-                )
                 drawText(text, topLeft = Offset(10.dp.toPx(), (size.height - text.size.height) / 2))
             },
     )
