@@ -26,7 +26,7 @@ import potfolio.shared.generated.resources.inter_tight_extrabold
 import potfolio.shared.generated.resources.inter_tight_medium
 import potfolio.shared.generated.resources.inter_tight_regular
 
-/** One set of drafting colours. [Light] is navy ink on paper; [Dark] is a graphite blueprint. */
+/** One set of drafting colours. [Light] is navy ink on paper; [Dark] is grey and mustard on a graphite sheet. */
 @Immutable
 data class Palette(
     val isDark: Boolean,
@@ -57,18 +57,19 @@ data class Palette(
         )
         val Dark = Palette(
             isDark = true,
-            // A graphite blueprint: lifted slate paper and grey-blue ink (about 11:1, not 15:1),
-            // with a muted terracotta redline, so it reads calm rather than high-contrast.
-            paper = Color(0xFF151B24),
-            paperRaised = Color(0xFF1B232E),
-            ink = Color(0xFFC9D1DB),
-            inkMuted = Color(0xFF8C97A6),
-            redline = Color(0xFFDB7B52),
-            redlineSoft = Color(0xFFE8A07F),
-            hairline = Color(0xFF2C3542),
-            gridLine = Color(0x0DC9D1DB),
-            hatch = Color(0x1CC9D1DB),
-            switchOff = Color(0xFF4A5563),
+            // Soft graphite: a CAD screen after dark, on a lifted graphite sheet rather than pure
+            // black, with soft grey linework (about 10:1, so it reads calm) and a muted mustard
+            // markup pen in place of the redline.
+            paper = Color(0xFF1E1F21),
+            paperRaised = Color(0xFF26272A),
+            ink = Color(0xFFC9CACC),
+            inkMuted = Color(0xFF909296),
+            redline = Color(0xFFD9BC4C),
+            redlineSoft = Color(0xFFA88F35),
+            hairline = Color(0xFF35373A),
+            gridLine = Color(0x0DC9CACC),
+            hatch = Color(0x1CC9CACC),
+            switchOff = Color(0xFF55575B),
         )
     }
 }
