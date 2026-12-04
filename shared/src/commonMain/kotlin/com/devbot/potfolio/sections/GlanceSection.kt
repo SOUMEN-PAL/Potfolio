@@ -28,7 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -202,7 +202,12 @@ private fun Years(fig: GlanceFigure, projects: List<Project>, apps: List<Shipped
         val scrolls = maxWidth < MinWidth
         val scroll = if (scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier
         val summary = remember(fig, projects, writing) { describe(fig, projects, writing) }
-        val drawing = rememberYearsDrawing(cols, fig, writing)
+        // The job's stints and the posts by month, worked out once for the drawing and the links.
+        val stints = remember(fig, cols) {
+            fig.stints.map { (timelinePoint(it.from) ?: cols.from.toFloat()) to (it.to?.let(::timelinePoint) ?: cols.now) }
+        }
+        val posts = remember(writing) { writing.mapNotNull { timelinePoint(it.meta) }.groupingBy { it }.eachCount() }
+        val drawing = rememberYearsDrawing(cols, fig, stints, posts)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Box(Modifier.fillMaxWidth().then(scroll)) {
                 Pinned(
@@ -224,7 +229,7 @@ private fun Years(fig: GlanceFigure, projects: List<Project>, apps: List<Shipped
                     apps.forEachIndexed { i, app ->
                         AppMark(app, cols.iconSize, Modifier.offset(x = barStart + (cols.iconSize + 8.dp) * i, y = cols.iconsTop))
                     }
-                    WhatHappened(fig, writing, cols)
+                    WhatHappened(fig, stints, posts, cols)
                     // Chapter markers last, so a hovered marker's name draws over the phones.
                     fig.chapters.forEach { mark ->
                         val t = timelinePoint(mark.date) ?: cols.from.toFloat()
@@ -264,15 +269,15 @@ private fun describe(fig: GlanceFigure, projects: List<Project>, writing: List<E
  * so revealing the figure only redraws, never recomposes.
  */
 @Composable
-private fun rememberYearsDrawing(cols: YearColumns, fig: GlanceFigure, writing: List<Entry>): Modifier {
+private fun rememberYearsDrawing(
+    cols: YearColumns,
+    fig: GlanceFigure,
+    stints: List<Pair<Float, Float>>,
+    posts: Map<Float, Int>,
+): Modifier {
     val measurer = rememberTextMeasurer()
     val type = LocalType.current
     val reveal = LocalRevealProgress.current
-    // Posts in the same month stack up as dots.
-    val posts = remember(writing) { writing.mapNotNull { timelinePoint(it.meta) }.groupingBy { it }.eachCount() }
-    val stints = remember(fig, cols) {
-        fig.stints.map { (timelinePoint(it.from) ?: cols.from.toFloat()) to (it.to?.let(::timelinePoint) ?: cols.now) }
-    }
     val chapters = remember(fig) { fig.chapters.map { timelinePoint(it.date) ?: fig.from.toFloat() } }
     return Modifier.drawWithCache {
         fun text(s: String, style: TextStyle = type.label): TextLayoutResult =
@@ -429,7 +434,8 @@ private fun PhoneCard(project: Project, index: Int, cols: YearColumns, modifier:
 @Composable
 private fun ScreenImage(screen: Screen, name: String, modifier: Modifier) {
     val reveal = LocalRevealProgress.current
-    val inView by remember { derivedStateOf { reveal() > 0f } }
+    // Checked on every frame of the reveal; computedStateOf re-checks without derivedStateOf's caching cost.
+    val inView by remember { computedStateOf { reveal() > 0f } }
     if (!inView) return
     val light = painterResource(screen.light)
     val dark = painterResource(screen.dark)
@@ -582,78 +588,83 @@ private val BuiltTagH = 18.dp
  * The parts of the block under the phones that link into the page: each milestone to its chapter,
  * the company and its bars to the job's chapter, what I built to where it's told, and the posts to
  * the writing. Each is a word, or an invisible area over a drawn shape, pinned to the drawing and
- * turning redline under the pointer.
+ * turning redline under the pointer. The job and the posts are composables of their own, so
+ * hovering one recomposes only that link.
  */
 @Composable
-private fun WhatHappened(fig: GlanceFigure, writing: List<Entry>, cols: YearColumns) {
-    val type = LocalType.current
-    val navigator = LocalNavigator.current
+private fun WhatHappened(fig: GlanceFigure, stints: List<Pair<Float, Float>>, posts: Map<Float, Int>, cols: YearColumns) {
     val reveal = LocalRevealProgress.current
     // These fade in with the rest of the block, after the years.
-    val fade = Modifier.graphicsLayer { alpha = ((reveal() - 0.45f) / 0.45f).coerceIn(0f, 1f) }
-
+    val fade = remember(reveal) { Modifier.graphicsLayer { alpha = ((reveal() - 0.45f) / 0.45f).coerceIn(0f, 1f) } }
     fig.milestones.forEach { moment ->
         val t = timelinePoint(moment.date) ?: return@forEach
         Milestone(moment, Modifier.pin(cols.x(t) - DiamondR, cols.milestoneY, ay = 0.5f).then(fade))
     }
+    if (stints.isNotEmpty()) Job(fig, stints, cols, fade)
+    if (posts.isNotEmpty()) Posts(fig.postsChapter, posts, cols, fade)
+}
 
-    val stints = fig.stints.map { (timelinePoint(it.from) ?: cols.from.toFloat()) to (it.to?.let(::timelinePoint) ?: cols.now) }
-    if (stints.isNotEmpty()) {
-        val job = remember { MutableInteractionSource() }
-        val jobHovered by job.collectIsHoveredAsState()
-        val company = LinkTarget.Section(fig.companyChapter)
-        val start = cols.x(stints.first().first)
-        val end = cols.x(stints.last().second)
-        Txt(
-            fig.company.uppercase(),
-            type.label,
-            Modifier.pin(start - 10.dp, cols.barTop + cols.barH / 2, ax = 1f, ay = 0.5f).then(fade).jump(company, job, navigator),
-            color = if (jobHovered) Drafting.Redline else Drafting.Ink,
-            softWrap = false,
-        )
-        // The bars are drawn; this is the part of the link that sits over them.
-        Spacer(
-            Modifier
-                .pin(start, cols.barTop)
-                .size(end - start, cols.barH)
-                .jump(company, job, navigator)
-                .then(if (jobHovered) Modifier.border(2.dp, Drafting.Redline) else Modifier),
-        )
-        fig.stints.forEachIndexed { i, stint ->
-            val (from, to) = stints[i]
-            LinkArea(
-                LinkTarget.Section(stint.builtChapter),
-                Modifier.pin((cols.x(from) + cols.x(to)) / 2, cols.builtTop, ax = 0.5f).then(fade),
-            ) { hovered ->
-                Txt(
-                    stint.built.uppercase(),
-                    type.label,
-                    Modifier.height(BuiltTagH),
-                    color = if (hovered) Drafting.Redline else Drafting.Ink,
-                    softWrap = false,
-                )
-            }
+/** The company and its bars, one link to the job's chapter, and what I built in each stint. */
+@Composable
+private fun Job(fig: GlanceFigure, stints: List<Pair<Float, Float>>, cols: YearColumns, fade: Modifier) {
+    val type = LocalType.current
+    val navigator = LocalNavigator.current
+    val job = remember { MutableInteractionSource() }
+    val hovered by job.collectIsHoveredAsState()
+    val company = LinkTarget.Section(fig.companyChapter)
+    val start = cols.x(stints.first().first)
+    val end = cols.x(stints.last().second)
+    Txt(
+        fig.company.uppercase(),
+        type.label,
+        Modifier.pin(start - 10.dp, cols.barTop + cols.barH / 2, ax = 1f, ay = 0.5f).then(fade).jump(company, job, navigator),
+        color = if (hovered) Drafting.Redline else Drafting.Ink,
+        softWrap = false,
+    )
+    // The bars are drawn; this is the part of the link that sits over them.
+    Spacer(
+        Modifier
+            .pin(start, cols.barTop)
+            .size(end - start, cols.barH)
+            .jump(company, job, navigator)
+            .then(if (hovered) Modifier.border(2.dp, Drafting.Redline) else Modifier),
+    )
+    fig.stints.forEachIndexed { i, stint ->
+        val (from, to) = stints[i]
+        LinkArea(
+            LinkTarget.Section(stint.builtChapter),
+            Modifier.pin((cols.x(from) + cols.x(to)) / 2, cols.builtTop, ax = 0.5f).then(fade),
+        ) { builtHovered ->
+            Txt(
+                stint.built.uppercase(),
+                type.label,
+                Modifier.height(BuiltTagH),
+                color = if (builtHovered) Drafting.Redline else Drafting.Ink,
+                softWrap = false,
+            )
         }
     }
+}
 
-    val posts = writing.mapNotNull { timelinePoint(it.meta) }.groupingBy { it }.eachCount()
-    if (posts.isNotEmpty()) {
-        val source = remember { MutableInteractionSource() }
-        val hovered by source.collectIsHoveredAsState()
-        val target = LinkTarget.Section(fig.postsChapter)
-        val first = cols.x(posts.keys.min())
-        val last = cols.x(posts.keys.max())
-        val top = cols.postsBase - 10.dp * (posts.values.max() - 1) - 6.dp
-        // The dots are drawn; this covers them.
-        Spacer(Modifier.pin(first - 6.dp, top).size(last - first + 12.dp, cols.postsBase + 6.dp - top).jump(target, source, navigator))
-        Txt(
-            "${posts.values.sum()} posts".uppercase(),
-            type.label,
-            Modifier.pin(last + 12.dp, cols.postsBase, ay = 0.5f).then(fade).jump(target, source, navigator),
-            color = if (hovered) Drafting.Redline else Drafting.InkMuted,
-            softWrap = false,
-        )
-    }
+/** The posts: an area over their drawn dots and the count beside them, one link to the writing. */
+@Composable
+private fun Posts(chapter: PageSection, posts: Map<Float, Int>, cols: YearColumns, fade: Modifier) {
+    val type = LocalType.current
+    val navigator = LocalNavigator.current
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val target = LinkTarget.Section(chapter)
+    val first = cols.x(posts.keys.min())
+    val last = cols.x(posts.keys.max())
+    val top = cols.postsBase - 10.dp * (posts.values.max() - 1) - 6.dp
+    Spacer(Modifier.pin(first - 6.dp, top).size(last - first + 12.dp, cols.postsBase + 6.dp - top).jump(target, source, navigator))
+    Txt(
+        "${posts.values.sum()} posts".uppercase(),
+        type.label,
+        Modifier.pin(last + 12.dp, cols.postsBase, ay = 0.5f).then(fade).jump(target, source, navigator),
+        color = if (hovered) Drafting.Redline else Drafting.InkMuted,
+        softWrap = false,
+    )
 }
 
 /** A milestone: a redline diamond at its month and its name beside it, linking to its chapter. */
@@ -663,12 +674,12 @@ private fun Milestone(moment: Moment, modifier: Modifier) {
     LinkArea(LinkTarget.Section(moment.chapter), modifier) { hovered ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Spacer(
-                Modifier.size(DiamondR * 2).drawBehind {
+                Modifier.size(DiamondR * 2).drawWithCache {
                     val r = size.width / 2
                     val diamond = Path().apply {
                         moveTo(r, 0f); lineTo(2 * r, r); lineTo(r, 2 * r); lineTo(0f, r); close()
                     }
-                    drawPath(diamond, Drafting.Redline)
+                    onDrawBehind { drawPath(diamond, Drafting.Redline) }
                 },
             )
             Txt(moment.label.uppercase(), type.label, color = if (hovered) Drafting.Redline else Drafting.Ink, softWrap = false)
