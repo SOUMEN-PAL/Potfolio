@@ -1,6 +1,10 @@
 package com.devbot.potfolio.platform
 
-/** Fades out and removes the SVG loading sheet in index.html. Safe to call more than once. */
+/**
+ * Fades out and removes the SVG loading sheet in index.html, and hides the page's plain-HTML copy
+ * (production builds) from screen readers and the Tab key: from here on they use Compose's own
+ * accessibility tree, and would otherwise get everything twice. Safe to call more than once.
+ */
 internal expect fun hideHtmlLoader()
 
 /** True when the visitor's system asks for reduced motion; the page then skips its animations. */

@@ -12,9 +12,18 @@ Everything the page says is in
 Replace the `[bracketed]` placeholders with your details. A `null` url renders the link but does
 nothing when clicked.
 
-The page is drawn on a canvas, so search engines and link previews only see the `<title>` and
-`<meta>` tags in [`webApp/src/webMain/resources/index.html`](./webApp/src/webMain/resources/index.html).
-Keep those in step with `Portfolio.kt`.
+The page is drawn on a canvas, which search engines and link previews can't read. Production
+builds therefore also put the page into `index.html` as plain HTML, with its schema.org data:
+`content/StaticPage.kt` writes both from `Portfolio.kt`, and the `seo` module runs it during the
+build. The copy is out of sight, and once the app is running it is hidden from screen readers too,
+since they read Compose's own accessibility tree. Browsers without JavaScript show it as a plain
+column. The dev server leaves the `<!-- seo:… -->` placeholders as they are.
+
+The `<title>`, descriptions and Open Graph tags in
+[`webApp/src/webMain/resources/index.html`](./webApp/src/webMain/resources/index.html) are still
+written by hand, so keep them in step with `Portfolio.kt`. The link-preview image, `og-image.png`,
+is the top of the page at 1200 × 630; when the title block or the headline changes, take it again
+with `node scripts/capture-og-image.mjs` (needs Google Chrome).
 
 Fig. 0 is the page's index: every chapter has a numbered marker on its year band (set in
 `glance.chapters`), and its phones, store icons, milestones and job link to their place further

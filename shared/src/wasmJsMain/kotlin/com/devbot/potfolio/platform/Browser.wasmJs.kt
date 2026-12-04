@@ -5,7 +5,9 @@ package com.devbot.potfolio.platform
 // Kotlin/Wasm only allows js("…") as the whole body of a top-level function.
 private fun hideLoaderJs(): Unit = js(
     "(function () { var l = document.getElementById('loader'); " +
-        "if (l) { l.classList.add('done'); setTimeout(function () { l.remove(); }, 600); } })()",
+        "if (l) { l.classList.add('done'); setTimeout(function () { l.remove(); }, 600); } " +
+        "var c = document.getElementById('content'); " +
+        "if (c) { c.setAttribute('aria-hidden', 'true'); c.inert = true; } })()",
 )
 
 private fun reducedMotionJs(): Boolean = js(
