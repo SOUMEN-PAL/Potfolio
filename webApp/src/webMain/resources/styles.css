@@ -87,27 +87,27 @@ html, body {
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) body,
-    :root:not([data-theme="light"]) .loader { background-color: #151B24; color: #C9D1DB; }
+    :root:not([data-theme="light"]) .loader { background-color: #111111; color: #CFCDC7; }
     :root:not([data-theme="light"]) .loader {
-        --ink: #C9D1DB;
-        --red: #DB7B52;
+        --ink: #CFCDC7;
+        --red: #F2C230;
         background-image:
-            linear-gradient(rgba(201, 209, 219, 0.05) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(201, 209, 219, 0.05) 1px, transparent 1px);
+            linear-gradient(rgba(207, 205, 199, 0.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(207, 205, 199, 0.05) 1px, transparent 1px);
     }
-    :root:not([data-theme="light"]) .loader p { color: #8C97A6; }
+    :root:not([data-theme="light"]) .loader p { color: #8F8D87; }
 }
 
 :root[data-theme="dark"] body,
-:root[data-theme="dark"] .loader { background-color: #151B24; color: #C9D1DB; }
+:root[data-theme="dark"] .loader { background-color: #111111; color: #CFCDC7; }
 :root[data-theme="dark"] .loader {
-    --ink: #C9D1DB;
-    --red: #DB7B52;
+    --ink: #CFCDC7;
+    --red: #F2C230;
     background-image:
-        linear-gradient(rgba(201, 209, 219, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(201, 209, 219, 0.05) 1px, transparent 1px);
+        linear-gradient(rgba(207, 205, 199, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(207, 205, 199, 0.05) 1px, transparent 1px);
 }
-:root[data-theme="dark"] .loader p { color: #8C97A6; }
+:root[data-theme="dark"] .loader p { color: #8F8D87; }
 
 /* Reduced motion: index.html leaves the strokes still, fully drawn; no fade either. */
 @media (prefers-reduced-motion: reduce) {
