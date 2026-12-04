@@ -37,6 +37,24 @@ IBM Plex Mono (400), both under the SIL Open Font License.
   `webApp/build/dist/wasmJs/productionExecutable/`. Any static host works; it must serve `.wasm`
   files as `application/wasm`.
 
+## Deploying
+
+The site is served by GitHub Pages from the `gh-pages` branch, at
+<https://soumen-pal.github.io/Potfolio/>. To publish the current commit:
+
+```bash
+scripts/deploy-pages.sh
+```
+
+It builds Compose's compatibility distribution
+(`./gradlew :webApp:composeCompatibilityBrowserDistribution`): the Wasm app where the browser
+supports WebAssembly GC, the JS app everywhere else. The build runs in a throwaway worktree, so a
+dev server running from your checkout isn't disturbed. `gh-pages` only ever holds the latest
+build; each deploy replaces it.
+
+Don't run a production JS build while a JS dev server is running from the same checkout: both
+write to `build/js/packages/`, and the dev server ends up serving a mix of the two.
+
 ## Tests
 
 - Wasm: `./gradlew :shared:wasmJsTest`
