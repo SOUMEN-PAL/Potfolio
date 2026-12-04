@@ -26,6 +26,7 @@ import com.devbot.potfolio.content.Me
 import com.devbot.potfolio.content.Portfolio
 import com.devbot.potfolio.sections.ContactSection
 import com.devbot.potfolio.sections.FooterBlock
+import com.devbot.potfolio.sections.GlanceSection
 import com.devbot.potfolio.sections.IndexNav
 import com.devbot.potfolio.sections.NotesSection
 import com.devbot.potfolio.sections.ProjectsSection
@@ -159,6 +160,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         IndexNav()
                     }
                     Layer { StorySection(portfolio.profile, portfolio.principles) }
+                    Layer { GlanceSection(portfolio, kicker = "Fig. 0 · At a glance") }
                     Chapter(portfolio.chapter(PageSection.HelloWorld)) {
                         ProjectsSection(portfolio.firstApps, kicker = "Fig. 1.1", title = "First apps")
                     }
