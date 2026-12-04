@@ -59,7 +59,7 @@ fun Modifier.construction(
     val style = LocalType.current.annotation
     val measurer = rememberTextMeasurer()
     val reveal = LocalRevealProgress.current
-    val tag = remember(label, style) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
+    val tag = remember(label, style, measurer) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
     drawWithContent {
         drawContent()
         if (!lines.visible) return@drawWithContent
@@ -121,7 +121,7 @@ fun DimensionLine(label: String, modifier: Modifier = Modifier) {
     val lines = LocalConstructionLines.current
     val style = LocalType.current.annotation
     val measurer = rememberTextMeasurer()
-    val text = remember(label, style) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
+    val text = remember(label, style, measurer) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
     val reveal = LocalRevealProgress.current
     Spacer(
         modifier
@@ -163,7 +163,7 @@ fun ConstructionSpacer(height: Dp, label: String = "Spacer(${height.value.toInt(
     val lines = LocalConstructionLines.current
     val style = LocalType.current.annotation
     val measurer = rememberTextMeasurer()
-    val text = remember(label, style) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
+    val text = remember(label, style, measurer) { measurer.measure(label, style, softWrap = false, maxLines = 1) }
     Spacer(
         Modifier
             .fillMaxWidth()
