@@ -61,7 +61,6 @@ import com.devbot.potfolio.sections.BleSection
 import com.devbot.potfolio.ui.registrationMarks
 import com.devbot.potfolio.content.PageSection
 import com.devbot.potfolio.platform.loadThemePreference
-import com.devbot.potfolio.platform.prefersDarkScheme
 import com.devbot.potfolio.sections.Chapter
 import com.devbot.potfolio.sections.MilestoneSection
 import com.devbot.potfolio.sections.PerfSection
@@ -81,13 +80,9 @@ internal expect fun rememberFontsReady(): Boolean
 @Composable
 @Preview
 fun App(portfolio: Portfolio = Me) {
-    // The visitor's saved theme wins; otherwise follow the system's light/dark setting.
+    // Light unless the visitor has picked dark with the switch; the system's setting doesn't count.
     remember {
-        Drafting.current = when (loadThemePreference()) {
-            "dark" -> Palette.Dark
-            "light" -> Palette.Light
-            else -> if (prefersDarkScheme()) Palette.Dark else Palette.Light
-        }
+        Drafting.current = if (loadThemePreference() == "dark") Palette.Dark else Palette.Light
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Drafting.Paper)) {
         val fontsReady = rememberFontsReady()

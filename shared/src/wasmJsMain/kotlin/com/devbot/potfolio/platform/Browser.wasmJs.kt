@@ -16,20 +16,17 @@ internal actual fun hideHtmlLoader() = hideLoaderJs()
 
 internal actual fun prefersReducedMotion(): Boolean = reducedMotionJs()
 
-private fun darkSchemeJs(): Boolean = js(
-    "!!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)",
-)
-
 private fun loadThemeJs(): String? = js(
     "(function () { try { return localStorage.getItem('theme'); } catch (e) { return null; } })()",
 )
 
+// Also recolours the browser's toolbar (theme-color) to the sheet, as index.html does on load.
 private fun saveThemeJs(theme: String): Unit = js(
     "(function () { try { localStorage.setItem('theme', theme); } catch (e) {} " +
-        "document.documentElement.setAttribute('data-theme', theme); })()",
+        "document.documentElement.setAttribute('data-theme', theme); " +
+        "var m = document.querySelector('meta[name=theme-color]'); " +
+        "if (m) m.setAttribute('content', theme === 'dark' ? '#1E1F21' : '#F4F6F8'); })()",
 )
-
-internal actual fun prefersDarkScheme(): Boolean = darkSchemeJs()
 
 internal actual fun loadThemePreference(): String? = loadThemeJs()
 

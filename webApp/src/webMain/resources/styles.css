@@ -83,20 +83,7 @@ html, body {
     border: 1px dashed var(--ink);
 }
 
-/* ---- Dark sheet: the system setting, unless the visitor picked a theme ---------------- */
-
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) body,
-    :root:not([data-theme="light"]) .loader { background-color: #1E1F21; color: #C9CACC; }
-    :root:not([data-theme="light"]) .loader {
-        --ink: #C9CACC;
-        --red: #D9BC4C;
-        background-image:
-            linear-gradient(rgba(201, 202, 204, 0.05) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(201, 202, 204, 0.05) 1px, transparent 1px);
-    }
-    :root:not([data-theme="light"]) .loader p { color: #909296; }
-}
+/* ---- Dark sheet: only once the visitor picks it with the switch ----------------------- */
 
 :root[data-theme="dark"] body,
 :root[data-theme="dark"] .loader { background-color: #1E1F21; color: #C9CACC; }

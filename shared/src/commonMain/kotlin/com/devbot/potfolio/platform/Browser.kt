@@ -6,9 +6,6 @@ internal expect fun hideHtmlLoader()
 /** True when the visitor's system asks for reduced motion; the page then skips its animations. */
 internal expect fun prefersReducedMotion(): Boolean
 
-/** True when the visitor's system is in dark mode. */
-internal expect fun prefersDarkScheme(): Boolean
-
 /** The theme the visitor last picked ("light" or "dark"), or null if they never chose. */
 internal expect fun loadThemePreference(): String?
 
