@@ -43,7 +43,11 @@ phone each screen comes from.
 | `sections/` | One file per section: title block, story, Fig. 0 (the index), Fig. 1, SDKs, work, projects, experience, notes, contact |
 
 Fonts live in `shared/src/commonMain/composeResources/font/`: Inter Tight (400, 500, 700, 800) and
-IBM Plex Mono (400), both under the SIL Open Font License.
+IBM Plex Mono (400), both under the SIL Open Font License. The Inter Tight files there are cut
+down to Latin, punctuation, arrows and a few symbols, about a third of their full size, so the
+page can draw sooner; the full fonts are in `fonts/`. To use a character outside those ranges, add
+its range to `RANGES` in `scripts/subset-fonts.py` and run it again (it needs fontTools). Until
+then `scripts/deploy.sh` refuses to deploy, since Compose would draw the character as a blank box.
 
 ## Running
 

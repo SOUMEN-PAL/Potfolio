@@ -32,6 +32,15 @@
     <!-- seo:structured-data -->
     <link type="text/css" rel="stylesheet" href="styles.css">
     <link rel="preload" href="webApp.js" as="script">
+    <!-- The page can't draw until its fonts are in, and the app only asks for them once its .wasm
+         has downloaded and started. Fetching them now, alongside the .wasm, takes them off that
+         path; Compose's own fetch of the same URLs then gets these responses. Keep in step with
+         theme/Theme.kt. -->
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_regular.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_medium.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_bold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_extrabold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/ibm_plex_mono_regular.ttf" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Compose draws the page into this element. -->

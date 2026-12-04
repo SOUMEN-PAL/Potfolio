@@ -45,6 +45,10 @@ import com.devbot.potfolio.ui.Layer
 import com.devbot.potfolio.ui.ScrollingGridPaper
 import com.devbot.potfolio.ui.gridPaper
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -119,6 +123,17 @@ private fun PortfolioPage(portfolio: Portfolio) {
     val morph = remember(scope, pageLayer, reducedMotion) { ThemeMorph(scope, pageLayer, reducedMotion) { scroll.value } }
     // A crosshair cursor while the construction lines are showing, like a CAD view.
     val cursor = if (lines.visible && !metrics.isCompact) PointerIcon.Crosshair else PointerIcon.Default
+    // The first frame composes only the top of the sheet, the part a visitor sees first; the
+    // other blocks join one per frame after it. Composing the whole page in that first frame
+    // took about 0.6 s on a throttled phone: one long task that held up the first paint and any
+    // input. Links to a block that isn't there yet do nothing, and it is there within a second.
+    var blocks by remember { mutableIntStateOf(FirstFrameBlocks) }
+    LaunchedEffect(Unit) {
+        while (blocks < PageBlocks) {
+            withFrameNanos { }
+            blocks++
+        }
+    }
 
     CompositionLocalProvider(
         LocalNavigator provides navigator,
@@ -155,36 +170,37 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         IndexNav()
                     }
                     Layer { StorySection(portfolio.profile, portfolio.principles) }
-                    Layer { GlanceSection(portfolio, kicker = "Fig. 0 · Index") }
-                    Chapter(portfolio.chapter(PageSection.HelloWorld)) {
+                    // FirstFrameBlocks ends here; each block below waits for its turn.
+                    if (blocks > 2) Layer { GlanceSection(portfolio, kicker = "Fig. 0 · Index") }
+                    if (blocks > 3) Chapter(portfolio.chapter(PageSection.HelloWorld)) {
                         ProjectsSection(portfolio.firstApps, kicker = "Fig. 1.1", title = "First apps")
                     }
-                    Chapter(portfolio.chapter(PageSection.Learning)) {
+                    if (blocks > 4) Chapter(portfolio.chapter(PageSection.Learning)) {
                         ProjectsSection(portfolio.learningProjects, kicker = "Fig. 2.1", title = "Learning by building")
                     }
-                    Chapter(portfolio.chapter(PageSection.FirstPr)) {
+                    if (blocks > 5) Chapter(portfolio.chapter(PageSection.FirstPr)) {
                         MilestoneSection(portfolio.firstPr, kicker = "Fig. 3.1 · First merged PR")
                     }
-                    Chapter(portfolio.chapter(PageSection.Zynetic)) {
+                    if (blocks > 6) Chapter(portfolio.chapter(PageSection.Zynetic)) {
                         PhasesSection(portfolio.zyneticPhases, kicker = "Fig. 4.1", title = "Two phases, one ecosystem")
                         WorkSection(portfolio.apps, kicker = "Fig. 4.2")
                         PerfSection(portfolio.perf, kicker = "Fig. 4.3")
                     }
-                    Chapter(portfolio.chapter(PageSection.UnderTheUi)) {
+                    if (blocks > 7) Chapter(portfolio.chapter(PageSection.UnderTheUi)) {
                         StackSection(portfolio, kicker = "Fig. 5.1")
                         SdkSection(portfolio.featuredSdk, portfolio.otherSdks, portfolio.profile, kicker = "Fig. 5.2 · Parts")
                         BleSection(portfolio.ble, kicker = "Fig. 5.3 · BLE")
                     }
-                    Chapter(portfolio.chapter(PageSection.WritingItDown)) {
+                    if (blocks > 8) Chapter(portfolio.chapter(PageSection.WritingItDown)) {
                         NotesSection(portfolio.writing, portfolio.openSource, portfolio.profile.medium, kicker = "Fig. 6.1")
                     }
-                    Chapter(portfolio.chapter(PageSection.Now)) {
+                    if (blocks > 9) Chapter(portfolio.chapter(PageSection.Now)) {
                         ProjectsSection(portfolio.nowProjects, kicker = "Fig. 7.1", title = "Building now")
                         StructureSection(portfolio.structure, kicker = "Fig. 7.2")
                         ContactSection(portfolio.profile, kicker = "Fig. 7.3 · Contact")
                     }
-                    Layer { PracticeSection(portfolio.practice, kicker = "Appendix A") }
-                    Layer { FooterBlock(portfolio.profile) }
+                    if (blocks > 10) Layer { PracticeSection(portfolio.practice, kicker = "Appendix A") }
+                    if (blocks > 11) Layer { FooterBlock(portfolio.profile) }
                 }
             }
             ScrollProgressBar(scroll)
@@ -194,6 +210,12 @@ private fun PortfolioPage(portfolio: Portfolio) {
         }
     }
 }
+
+/** The title block and the prologue: what the first frame composes. */
+private const val FirstFrameBlocks = 2
+
+/** Every top-level block of the sheet, the footer included. */
+private const val PageBlocks = 12
 
 /** Shown under the HTML loading sheet while the fonts arrive. */
 @Composable
