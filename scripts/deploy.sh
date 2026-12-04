@@ -32,6 +32,19 @@ git -C "$repo" worktree add --quiet --detach "$work/src" HEAD
 dist="$work/src/webApp/build/dist/composeWebCompatibility/productionExecutable"
 find "$dist" -name '*.map' -delete
 
+# Safari 27.2 blanks the page if any Skia wrapper is still a tail call (WebKit bug 329421; see
+# webApp/webpack/skiko-no-tail-call-loader.cjs). Refuse to deploy a bundle the loader missed.
+# (grep exits 1 when it finds nothing, which under pipefail would end the script, hence `|| true`.)
+count() { { grep -oE "$1" "$2" || true; } | wc -l | tr -d ' '; }
+for bundle in "$dist"/originWasmWebApp.js "$dist"/originJsWebApp.js; do
+  unpatched="$(count '=>\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle")"
+  patched="$(count 'try\{return\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle")"
+  if [ "$unpatched" != 0 ] || [ "$patched" = 0 ]; then
+    echo "$(basename "$bundle"): $unpatched Skia wrappers still tail-call Wasm ($patched patched); not deploying." >&2
+    exit 1
+  fi
+done
+
 # Webpack names the app's .wasm files after a hash of their contents, so a changed file gets a new
 # name and browsers can keep these for good. Every other file (index.html, the .js loaders that
 # name those .wasm files, skiko, fonts) keeps Cloudflare's default of checking for a newer copy on
