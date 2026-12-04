@@ -1,0 +1,5 @@
+# Cloudflare may add its own content-signal lines above these.
+User-agent: *
+Allow: /
+
+Sitemap: https://sudo-apt-install-brain.dev/sitemap.xml

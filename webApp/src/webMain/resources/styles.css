@@ -100,3 +100,22 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
     .loader { transition: none; }
 }
+
+/* ---- The page as plain HTML (production builds) -------------------------------------- */
+
+/*
+ * Generated from Portfolio.kt for search engines and link previews, which can't read the canvas.
+ * Out of sight, the way screen-reader-only text is hidden; index.html's <noscript> styles show it
+ * as a plain column when nothing else can draw.
+ */
+.static-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

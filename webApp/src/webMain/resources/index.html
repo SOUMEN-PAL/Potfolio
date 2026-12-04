@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!--
       The page itself is drawn by Compose onto a canvas, which search engines and link
-      previews can't read. Everything they need comes from these tags, so keep them in
-      step with content/Portfolio.kt.
+      previews can't read. They get these tags and, in production builds, the page as plain
+      HTML (<main id="content">) with its schema.org data, both generated from
+      content/Portfolio.kt. Keep the title and descriptions here in step with it.
     -->
     <title>Soumen Pal — Mobile engineer</title>
     <meta name="description" content="Soumen Pal builds mobile apps and the SDKs other apps stand on, including Beacon SDK at Zynetic. Android, iOS and Kotlin Multiplatform.">
@@ -24,9 +25,27 @@
     <meta property="og:title" content="Soumen Pal — Mobile engineer">
     <meta property="og:description" content="I build the layers apps stand on: Beacon SDK, a BLE stack for EV chargers, shipped apps and side projects.">
     <meta property="og:url" content="https://sudo-apt-install-brain.dev/">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:site_name" content="Soumen Pal">
+    <!-- 1200 × 630, the top of the page; scripts/capture-og-image.mjs takes it again. -->
+    <meta property="og:image" content="https://sudo-apt-install-brain.dev/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The portfolio's title block and its headline: I build the layers apps stand on.">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- The one address search engines should list, whichever host (www. or not) they found. -->
+    <link rel="canonical" href="https://sudo-apt-install-brain.dev/">
+    <!-- seo:structured-data -->
     <link type="text/css" rel="stylesheet" href="styles.css">
     <link rel="preload" href="webApp.js" as="script">
+    <!-- The page can't draw until its fonts are in, and the app only asks for them once its .wasm
+         has downloaded and started. Fetching them now, alongside the .wasm, takes them off that
+         path; Compose's own fetch of the same URLs then gets these responses. Keep in step with
+         theme/Theme.kt. -->
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_regular.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_medium.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_bold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_extrabold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/ibm_plex_mono_regular.ttf" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Compose draws the page into this element. -->
@@ -40,6 +59,29 @@
         <div id="sheet" class="sheet" aria-hidden="true"></div>
         <p>Drawing the sheet…</p>
     </div>
+    <noscript>
+        <!-- Nothing draws without JavaScript, so show the plain page in place of the loading sheet. -->
+        <style>
+            #app, .loader { display: none; }
+            html, body { height: auto; overflow: auto; }
+            .no-js, .static-copy {
+                position: static; width: auto; height: auto; max-width: 44rem; margin: 0 auto;
+                padding: 32px 20px 0; overflow: visible; clip-path: none; white-space: normal;
+                font: 16px/1.55 system-ui, sans-serif;
+            }
+            .no-js { color: #3D5A78; }
+            .no-js a, .static-copy a { color: #C4410F; }
+        </style>
+        <p class="no-js">This portfolio is a Compose Multiplatform app and needs JavaScript to draw.
+           Its text is below; or email <a href="mailto:soumenpal3241@gmail.com">soumenpal3241@gmail.com</a>,
+           or find me on <a href="https://github.com/SOUMEN-PAL">GitHub</a> and
+           <a href="https://www.linkedin.com/in/soumen-pal-a8598b245/">LinkedIn</a>.</p>
+    </noscript>
+    <!--
+      Production builds put the page here as plain HTML, out of sight (styles.css). The app marks
+      it hidden from screen readers once it is running, since they then read Compose's own tree.
+    -->
+    <!-- seo:content -->
     <script>
         // The sheet is drawn from thin HTML strokes that scale into place. Only transform and
         // opacity animate, so the browser runs the drawing on its compositor thread and it stays
@@ -141,13 +183,5 @@
             setTimeout(startApp, 100);  // background tabs get no animation frames
         })();
     </script>
-    <noscript>
-        <style>.loader { display: none; }</style>
-        <h1>Soumen Pal — Mobile engineer</h1>
-        <p>This portfolio is a Compose Multiplatform app and needs JavaScript.
-           Email <a href="mailto:soumenpal3241@gmail.com">soumenpal3241@gmail.com</a>, or find me on
-           <a href="https://github.com/SOUMEN-PAL">GitHub</a> and
-           <a href="https://www.linkedin.com/in/soumen-pal-a8598b245/">LinkedIn</a>.</p>
-    </noscript>
 </body>
 </html>
