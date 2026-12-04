@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -15,11 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -50,14 +51,19 @@ import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.anchor
 import com.devbot.potfolio.ui.bottomRule
 
-/** One chapter of the story: its opening words and pull quote, then the figures that belong to it. */
+/**
+ * One chapter of the story: its opening words and pull quote, then the figures that belong to it.
+ * Each chapter is its own layer, so anything animating inside it redraws only this chapter.
+ */
 @Composable
 fun Chapter(text: ChapterText, figures: @Composable ColumnScope.() -> Unit = {}) {
     val m = LocalMetrics.current
-    val spine = if (m.isCompact) Modifier else Modifier.storySpine(m.sectionPaddingH / 2)
-    Column(Modifier.fillMaxWidth().anchor(text.section).then(spine)) {
-        ChapterOpening(text)
-        figures()
+    Box(Modifier.fillMaxWidth().anchor(text.section).graphicsLayer()) {
+        if (!m.isCompact) StorySpine(m.sectionPaddingH / 2, Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth()) {
+            ChapterOpening(text)
+            figures()
+        }
     }
 }
 
@@ -141,27 +147,39 @@ fun MilestoneSection(milestone: Milestone, kicker: String) {
 /**
  * The story's spine: a line down the left margin of each chapter that fills with redline
  * as the reader scrolls through it, with a node where the chapter opens.
+ *
+ * It sits in its own layer and only redraws when its fill changes, so scrolling past finished
+ * or unread chapters costs nothing.
  */
-private fun Modifier.storySpine(x: Dp): Modifier = composed {
+@Composable
+private fun StorySpine(x: Dp, modifier: Modifier) {
     val viewport = LocalViewport.current
     val palette = LocalPalette.current
-    var top by remember { mutableFloatStateOf(0f) }
-    onGloballyPositioned { top = it.positionInRoot().y }
-        .drawBehind {
-            val cx = x.toPx()
-            val s = 1.dp.toPx()
-            val nodeY = 96.dp.toPx()
-            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-            drawLine(palette.hairline, Offset(cx, 0f), Offset(cx, size.height), s, pathEffect = dash)
-            // How far the middle of the screen has travelled into this chapter.
-            val filled = (viewport.heightPx * 0.55f - top).coerceIn(0f, size.height)
-            if (filled > 0f) drawLine(palette.redline, Offset(cx, 0f), Offset(cx, filled), 2.dp.toPx())
-            val r = 6.dp.toPx()
-            if (filled >= nodeY) {
-                drawCircle(palette.redline, r, Offset(cx, nodeY))
-            } else {
-                drawCircle(palette.paper, r, Offset(cx, nodeY))
-                drawCircle(palette.ink, r, Offset(cx, nodeY), style = Stroke(s))
+    var filled by remember { mutableFloatStateOf(0f) }
+    Spacer(
+        modifier
+            .onGloballyPositioned {
+                // How far the middle of the screen has travelled into this chapter.
+                val f = (viewport.heightPx * 0.55f - it.positionInRoot().y).coerceIn(0f, it.size.height.toFloat())
+                if (f != filled) filled = f
             }
-        }
+            .graphicsLayer()
+            .drawWithCache {
+                val cx = x.toPx()
+                val s = 1.dp.toPx()
+                val nodeY = 96.dp.toPx()
+                val r = 6.dp.toPx()
+                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+                onDrawBehind {
+                    drawLine(palette.hairline, Offset(cx, 0f), Offset(cx, size.height), s, pathEffect = dash)
+                    if (filled > 0f) drawLine(palette.redline, Offset(cx, 0f), Offset(cx, filled), 2.dp.toPx())
+                    if (filled >= nodeY) {
+                        drawCircle(palette.redline, r, Offset(cx, nodeY))
+                    } else {
+                        drawCircle(palette.paper, r, Offset(cx, nodeY))
+                        drawCircle(palette.ink, r, Offset(cx, nodeY), style = Stroke(s))
+                    }
+                }
+            },
+    )
 }

@@ -40,6 +40,8 @@ import com.devbot.potfolio.theme.LocalMetrics
 import com.devbot.potfolio.theme.PortfolioTheme
 import com.devbot.potfolio.ui.LocalNavigator
 import com.devbot.potfolio.ui.PageNavigator
+import com.devbot.potfolio.ui.Layer
+import com.devbot.potfolio.ui.ScrollingGridPaper
 import com.devbot.potfolio.ui.gridPaper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
@@ -88,7 +90,7 @@ fun App(portfolio: Portfolio = Me) {
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Drafting.Paper)) {
         val fontsReady = rememberFontsReady()
-        // The SVG loading sheet in index.html stays on top until the real fonts are in.
+        // The HTML loading sheet in index.html stays on top until the real fonts are in.
         LaunchedEffect(fontsReady) { if (fontsReady) hideHtmlLoader() }
         if (fontsReady) {
             val density = LocalDensity.current
@@ -129,12 +131,13 @@ private fun PortfolioPage(portfolio: Portfolio) {
     ) {
         Box(Modifier.fillMaxSize().trackPointer(pointer)) {
           Box(Modifier.fillMaxSize().recordInto(pageLayer).background(Drafting.Paper)) {
+            // The paper grid sits behind the page in the window and slides with the scroll.
+            ScrollingGridPaper(scrollPx = { scroll.value })
             Column(
                 Modifier
                     .fillMaxSize()
                     .pointerHoverIcon(cursor)
                     .verticalScroll(scroll)
-                    .gridPaper()
                     .padding(metrics.pagePadding),
             ) {
                 // The drawing sheet: a 2dp border around everything, on slightly lighter paper,
@@ -149,9 +152,13 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         .border(2.dp, Drafting.Ink)
                         .background(Drafting.Paper.copy(alpha = 0.7f)),
                 ) {
-                    TitleBlock(portfolio.profile)
-                    IndexNav()
-                    StorySection(portfolio.profile, portfolio.principles)
+                    // Every top-level block is its own layer (chapters make their own), so an animation
+                    // or hover in one block redraws that block, not the whole sheet.
+                    Layer {
+                        TitleBlock(portfolio.profile)
+                        IndexNav()
+                    }
+                    Layer { StorySection(portfolio.profile, portfolio.principles) }
                     Chapter(portfolio.chapter(PageSection.HelloWorld)) {
                         ProjectsSection(portfolio.firstApps, kicker = "Fig. 1.1", title = "First apps")
                     }
@@ -179,8 +186,8 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         StructureSection(portfolio.structure, kicker = "Fig. 7.2")
                         ContactSection(portfolio.profile, kicker = "Fig. 7.3 · Contact")
                     }
-                    PracticeSection(portfolio.practice, kicker = "Appendix A")
-                    FooterBlock(portfolio.profile)
+                    Layer { PracticeSection(portfolio.practice, kicker = "Appendix A") }
+                    Layer { FooterBlock(portfolio.profile) }
                 }
             }
             ScrollProgressBar(scroll)

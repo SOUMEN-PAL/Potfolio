@@ -23,8 +23,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -89,6 +91,9 @@ fun Reveal(
                 val p = progress.value
                 alpha = (p * 1.4f).coerceIn(0f, 1f)
                 translationY = (1f - p) * distancePx
+                // Fade by applying alpha to each draw call instead of rendering the whole block
+                // into an offscreen buffer every frame; the content barely overlaps itself.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             },
     ) {
         CompositionLocalProvider(LocalRevealProgress provides { progress.value }) { content() }
@@ -112,6 +117,7 @@ fun BoxScope.ScrollProgressBar(scroll: ScrollState) {
         Modifier
             .fillMaxWidth()
             .height(3.dp)
+            .graphicsLayer()
             .drawBehind {
                 val max = scroll.maxValue
                 val fraction = if (max <= 0 || max == Int.MAX_VALUE) 0f else scroll.value / max.toFloat()
@@ -152,24 +158,29 @@ fun BoxScope.CursorReadout(tracker: PointerTracker, scroll: ScrollState) {
     Spacer(
         Modifier
             .fillMaxSize()
-            .drawBehind {
-                val p = tracker.position ?: return@drawBehind
-                if (!lines.visible) return@drawBehind
+            // Its own layer: pointer moves redraw the crosshair, nothing else.
+            .graphicsLayer()
+            .drawWithCache {
                 val s = 1.dp.toPx()
                 val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
-                val faint = Drafting.Redline.copy(alpha = 0.35f)
-                drawLine(faint, Offset(0f, p.y), Offset(size.width, p.y), s, pathEffect = dash)
-                drawLine(faint, Offset(p.x, 0f), Offset(p.x, size.height), s, pathEffect = dash)
-                val x = (p.x / density).roundToInt()
-                val y = ((p.y + scroll.value) / density).roundToInt()
-                val label = measurer.measure("X ${x.toString().padStart(4, '0')}  Y ${y.toString().padStart(4, '0')} dp", style)
                 val pad = 6.dp.toPx()
-                var lx = p.x + 14.dp.toPx()
-                var ly = p.y + 14.dp.toPx()
-                if (lx + label.size.width + pad * 2 > size.width) lx = p.x - label.size.width - pad * 2 - 14.dp.toPx()
-                if (ly + label.size.height + pad > size.height) ly = p.y - label.size.height - pad - 14.dp.toPx()
-                drawRect(Drafting.Paper, Offset(lx, ly), Size(label.size.width + pad * 2, label.size.height + pad))
-                drawText(label, topLeft = Offset(lx + pad, ly + pad / 2))
+                val gap = 14.dp.toPx()
+                onDrawBehind {
+                    val p = tracker.position ?: return@onDrawBehind
+                    if (!lines.visible) return@onDrawBehind
+                    val faint = Drafting.Redline.copy(alpha = 0.35f)
+                    drawLine(faint, Offset(0f, p.y), Offset(size.width, p.y), s, pathEffect = dash)
+                    drawLine(faint, Offset(p.x, 0f), Offset(p.x, size.height), s, pathEffect = dash)
+                    val x = (p.x / density).roundToInt()
+                    val y = ((p.y + scroll.value) / density).roundToInt()
+                    val label = measurer.measure("X ${x.toString().padStart(4, '0')}  Y ${y.toString().padStart(4, '0')} dp", style)
+                    var lx = p.x + gap
+                    var ly = p.y + gap
+                    if (lx + label.size.width + pad * 2 > size.width) lx = p.x - label.size.width - pad * 2 - gap
+                    if (ly + label.size.height + pad > size.height) ly = p.y - label.size.height - pad - gap
+                    drawRect(Drafting.Paper, Offset(lx, ly), Size(label.size.width + pad * 2, label.size.height + pad))
+                    drawText(label, topLeft = Offset(lx + pad, ly + pad / 2))
+                }
             },
     )
 }

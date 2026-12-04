@@ -37,6 +37,8 @@ fun BlueprintSketch(sketch: Sketch, modifier: Modifier = Modifier) {
             val built = buildSketch(sketch, size, density)
             val labels: List<TextLayoutResult> = built.notes.map { measurer.measure(it.text.uppercase(), style) }
             val measures = built.marks.map { mark -> PathMeasure().apply { setPath(mark.path, false) } }
+            // Reused every frame of the draw-in, rather than a new Path per stroke per frame.
+            val partials = built.marks.map { Path() }
             val thin = 1.2.dp.toPx()
             val thick = 2.2.dp.toPx()
             onDrawBehind {
@@ -49,7 +51,8 @@ fun BlueprintSketch(sketch: Sketch, modifier: Modifier = Modifier) {
                         mark.fill -> drawPath(mark.path, color, alpha = lp)
                         lp >= 1f -> drawPath(mark.path, color, style = Stroke(if (mark.heavy) thick else thin))
                         else -> {
-                            val partial = Path()
+                            val partial = partials[i]
+                            partial.rewind()
                             measures[i].getSegment(0f, measures[i].length * lp, partial, true)
                             drawPath(partial, color, style = Stroke(if (mark.heavy) thick else thin))
                         }

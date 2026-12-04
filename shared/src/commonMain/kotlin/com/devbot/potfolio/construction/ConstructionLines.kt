@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.devbot.potfolio.motion.LocalRevealProgress
 import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalType
+import kotlin.math.abs
 
 /**
  * Whether the page shows its "construction lines": red outlines and tags that name
@@ -77,18 +78,23 @@ private fun DrawScope.drawTracedRect(color: Color, stroke: Float, progress: Floa
     val t = stroke / 2
     val r = size.width - stroke / 2
     val b = size.height - stroke / 2
-    val corners = listOf(Offset(l, t), Offset(r, t), Offset(r, b), Offset(l, b), Offset(l, t))
-    val perimeter = 2 * ((r - l) + (b - t))
-    var remaining = perimeter * progress.coerceIn(0f, 1f)
-    for (i in 0 until 4) {
-        if (remaining <= 0f) break
-        val from = corners[i]
-        val to = corners[i + 1]
-        val length = (to - from).getDistance()
+    if (progress >= 1f) {
+        drawRect(color, Offset(l, t), Size(r - l, b - t), style = Stroke(stroke))
+        return
+    }
+    // Top, right, bottom, left: each edge draws once the one before it is done.
+    var remaining = 2 * ((r - l) + (b - t)) * progress.coerceIn(0f, 1f)
+    fun edge(x0: Float, y0: Float, x1: Float, y1: Float) {
+        if (remaining <= 0f) return
+        val length = abs(x1 - x0) + abs(y1 - y0)
         val f = (remaining / length).coerceAtMost(1f)
-        drawLine(color, from, from + (to - from) * f, stroke)
+        drawLine(color, Offset(x0, y0), Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), stroke)
         remaining -= length
     }
+    edge(l, t, r, t)
+    edge(r, t, r, b)
+    edge(r, b, l, b)
+    edge(l, b, l, t)
 }
 
 private fun DrawScope.drawTag(tag: TextLayoutResult, side: TagSide, stroke: Float, alpha: Float) {
