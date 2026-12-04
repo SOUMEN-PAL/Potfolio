@@ -17,6 +17,8 @@ import potfolio.shared.generated.resources.project_calculator_dark
 import potfolio.shared.generated.resources.project_calculator_light
 import potfolio.shared.generated.resources.project_country_quiz_dark
 import potfolio.shared.generated.resources.project_country_quiz_light
+import potfolio.shared.generated.resources.project_habito_dark
+import potfolio.shared.generated.resources.project_habito_light
 import potfolio.shared.generated.resources.project_quotify_dark
 import potfolio.shared.generated.resources.project_quotify_light
 import potfolio.shared.generated.resources.project_stock_up_dark
@@ -673,6 +675,11 @@ val Me = Portfolio(
         Project("7.2", "This website", "2026", "Compose Multiplatform compiled to Kotlin/Wasm. Flip \"Construction lines\" at the top to see how it's laid out.",
             "Compose · Kotlin/Wasm", null, isThisSite = true,
             creative = Creative(Res.drawable.project_this_website_light, Res.drawable.project_this_website_dark)),
+        Project("7.3", "Habito", "2025",
+            "A habit app that schedules goals with exact-alarm reminders, reports screen time from usage stats " +
+                "and blocks distracting apps through an accessibility service. Designed in Figma; still being built.",
+            "Compose · Firebase · repo", "https://github.com/SOUMEN-PAL/Habito",
+            creative = Creative(Res.drawable.project_habito_light, Res.drawable.project_habito_dark)),
     ),
     writing = listOf(
         Entry(
