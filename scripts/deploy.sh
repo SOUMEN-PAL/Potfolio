@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Builds the site from the current commit and deploys it to Cloudflare Workers, which serves it at
+# https://sudo-apt-install-brain.dev/. wrangler.jsonc holds the Worker's name and domains.
+#
+# It ships Compose's compatibility build: the Wasm app where the browser supports WebAssembly GC,
+# the Kotlin/JS app everywhere else. The build runs in a throwaway worktree, so a dev server
+# running from this checkout is never disturbed (a production JS build here would overwrite the
+# files it serves). Each deploy replaces the whole site.
+#
+# Needs Node (for npx) and, once per machine, `npx wrangler login`.
+#
+# usage: scripts/deploy.sh [wrangler deploy options, e.g. --dry-run]
+set -euo pipefail
+
+repo="$(git rev-parse --show-toplevel)"
+commit="$(git -C "$repo" rev-parse --short HEAD)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/potfolio-deploy.XXXXXX")"
+
+cleanup() {
+  git -C "$repo" worktree remove --force "$work/src" 2>/dev/null || true
+  rm -rf "${work:?}"
+}
+trap cleanup EXIT
+
+if [ -n "$(git -C "$repo" status --porcelain)" ]; then
+  echo "Note: uncommitted changes are not deployed; building commit $commit." >&2
+fi
+
+echo "Building $commit…"
+git -C "$repo" worktree add --quiet --detach "$work/src" HEAD
+(cd "$work/src" && ./gradlew --quiet :webApp:composeCompatibilityBrowserDistribution)
+dist="$work/src/webApp/build/dist/composeWebCompatibility/productionExecutable"
+find "$dist" -name '*.map' -delete
+
+# Webpack names the app's .wasm files after a hash of their contents, so a changed file gets a new
+# name and browsers can keep these for good. Every other file (index.html, the .js loaders that
+# name those .wasm files, skiko, fonts) keeps Cloudflare's default of checking for a newer copy on
+# each visit, so a deploy shows up on the next reload.
+for f in "$dist"/*.wasm; do
+  name="$(basename "$f")"
+  if [[ "$name" =~ ^[0-9a-f]{16,}\.wasm$ ]]; then
+    printf '/%s\n  Cache-Control: public, max-age=31536000, immutable\n' "$name"
+  fi
+done > "$dist/_headers"
+
+echo "Deploying…"
+(cd "$work/src" && npx --yes wrangler deploy --message "Deploy $commit" "$@")
+
+echo "Deployed $commit to https://sudo-apt-install-brain.dev/"

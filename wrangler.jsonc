@@ -1,0 +1,14 @@
+// Cloudflare Workers config. The site is a static-assets-only Worker: no server code, Cloudflare
+// serves the files in `assets.directory` from its edge. scripts/deploy.sh builds them and deploys.
+{
+  "name": "portfolio",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./webApp/build/dist/composeWebCompatibility/productionExecutable"
+  },
+  // Deploying claims these hostnames: Cloudflare creates their DNS records and HTTPS certificates.
+  "routes": [
+    { "pattern": "sudo-apt-install-brain.dev", "custom_domain": true },
+    { "pattern": "www.sudo-apt-install-brain.dev", "custom_domain": true }
+  ]
+}
