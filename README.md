@@ -18,10 +18,10 @@ Keep those in step with `Portfolio.kt`.
 
 Fig. 0 is the page's index: every chapter has a numbered marker on its year band (set in
 `glance.chapters`), and its phones, store icons, milestones and job link to their place further
-down. Each project there is a small phone. Its screen is cut from the middle
-phone of the project's creative (the first of two, for Calculator and Tip Calculator) as
-`project_<name>_screen_light.webp` and `…_dark.webp`, 180 px wide. Cut new ones when a creative
-changes.
+down. Each project there is a small phone showing one screen from the project's creative, cut
+out as `project_<name>_screen_light.webp` and `…_dark.webp`. When a creative changes, cut them
+again with `python3 scripts/cut-glance-screens.py` (it needs Pillow); the script says which
+phone each screen comes from.
 
 ## Where things are
 
