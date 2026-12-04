@@ -160,7 +160,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         IndexNav()
                     }
                     Layer { StorySection(portfolio.profile, portfolio.principles) }
-                    Layer { GlanceSection(portfolio, kicker = "Fig. 0 · At a glance") }
+                    Layer { GlanceSection(portfolio, kicker = "Fig. 0 · Index") }
                     Chapter(portfolio.chapter(PageSection.HelloWorld)) {
                         ProjectsSection(portfolio.firstApps, kicker = "Fig. 1.1", title = "First apps")
                     }

@@ -2,7 +2,9 @@ package com.devbot.potfolio
 
 import androidx.compose.ui.unit.dp
 import com.devbot.potfolio.content.Me
+import com.devbot.potfolio.content.PageSection
 import com.devbot.potfolio.content.timelinePoint
+import com.devbot.potfolio.sections.MarkerSize
 import com.devbot.potfolio.sections.YearColumns
 import com.devbot.potfolio.sections.yearOf
 import kotlin.math.abs
@@ -56,6 +58,25 @@ class FigZeroLayoutTest {
             val c = cols.column(yearOf(date)!!)
             val x = cols.x(t)
             assertTrue(x >= cols.starts[c] && x <= cols.starts[c + 1], "$date is drawn outside its year")
+        }
+    }
+
+    @Test
+    fun everySectionAfterThePrologueHasOneMarker() {
+        // Fig. 0 is the page's only index, so nothing may be left out of it.
+        val marked = Me.glance.chapters.map { it.section }
+        assertEquals(PageSection.entries.filter { it != PageSection.Prologue }.toSet(), marked.toSet())
+        assertEquals(marked.size, marked.toSet().size, "a section has two markers")
+    }
+
+    @Test
+    fun noTwoChapterMarkersOverlap() {
+        widths.forEach { w ->
+            val cols = columns(w.value)
+            val lefts = Me.glance.chapters.map { cols.markerLeft(timelinePoint(it.date)!!) }.sorted()
+            lefts.zipWithNext().forEach { (a, b) ->
+                assertTrue(b - a >= MarkerSize, "chapter markers overlap at $w")
+            }
         }
     }
 

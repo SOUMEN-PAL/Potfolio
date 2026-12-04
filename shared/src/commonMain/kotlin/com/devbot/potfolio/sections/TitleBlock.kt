@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +36,7 @@ import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalMetrics
 import com.devbot.potfolio.theme.LocalType
 import com.devbot.potfolio.ui.Label
+import com.devbot.potfolio.ui.IndexTarget
 import com.devbot.potfolio.ui.LinkTarget
 import com.devbot.potfolio.ui.TextLink
 import com.devbot.potfolio.ui.Txt
@@ -153,8 +152,7 @@ fun ConstructionToggle(modifier: Modifier = Modifier) {
     }
 }
 
-/** The sheet's index: one link per section. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The sheet's index bar: one link down to Fig. 0, which is the index, and the theme switch. */
 @Composable
 fun IndexNav() {
     val type = LocalType.current
@@ -164,15 +162,13 @@ fun IndexNav() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        FlowRow(
+        Row(
             Modifier.weight(1f).padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("INDEX —", linkStyle, color = Drafting.InkMuted)
-            PageSection.entries.forEach { section ->
-                TextLink("${section.number} ${section.title}".uppercase(), LinkTarget.Section(section), linkStyle)
-            }
+            TextLink("FIG. 0 ↓", IndexTarget, linkStyle)
         }
         ThemeToggle()
     }

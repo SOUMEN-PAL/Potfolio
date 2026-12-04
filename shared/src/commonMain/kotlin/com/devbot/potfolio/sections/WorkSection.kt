@@ -34,6 +34,7 @@ import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalMetrics
 import com.devbot.potfolio.theme.LocalType
 import com.devbot.potfolio.ui.LinkTarget
+import com.devbot.potfolio.ui.LocalNavigator
 import com.devbot.potfolio.ui.SectionHeading
 import com.devbot.potfolio.ui.SheetSection
 import com.devbot.potfolio.ui.Stamp
@@ -42,6 +43,7 @@ import com.devbot.potfolio.ui.Txt
 import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.anchor
 import com.devbot.potfolio.ui.bottomRule
+import com.devbot.potfolio.ui.entryTarget
 import com.devbot.potfolio.ui.topRule
 import org.jetbrains.compose.resources.painterResource
 
@@ -65,6 +67,8 @@ fun WorkSection(apps: List<ShippedApp>, kicker: String, title: String = "Apps I'
 private fun AppEntry(app: ShippedApp, first: Boolean) {
     val type = LocalType.current
     val m = LocalMetrics.current
+    // Fig. 0 links here; the name lights up for a moment when it does.
+    val nameColor = if (LocalNavigator.current.arrived == app.entryTarget) Drafting.Redline else Drafting.Ink
     val codeColor = if (first) Drafting.Redline else Drafting.InkMuted
     val detail = "${app.company} · ${app.role}\n${app.summary}"
     val meta = listOfNotNull(app.platforms, app.years, app.status).joinToString(" · ")
@@ -76,13 +80,16 @@ private fun AppEntry(app: ShippedApp, first: Boolean) {
             Stamp(app.status ?: "Draft", color = Drafting.InkMuted, rotation = 5f)
         }
     }
-    Column(Modifier.fillMaxWidth().topRule().padding(vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Column(
+        Modifier.fillMaxWidth().anchor(app.entryTarget).topRule().padding(vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
         if (m.isCompact) {
             Column(annotate.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Txt(app.code, type.mono, color = codeColor)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     AppIcon(app, 48.dp)
-                    Txt(app.name, type.rowTitle, Modifier.weight(1f))
+                    Txt(app.name, type.rowTitle, Modifier.weight(1f), color = nameColor)
                 }
                 Txt(detail, type.body, color = Drafting.InkMuted)
                 Txt(meta, type.mono)
@@ -95,7 +102,7 @@ private fun AppEntry(app: ShippedApp, first: Boolean) {
                 Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         AppIcon(app, 60.dp)
-                        Txt(app.name, type.rowTitle, Modifier.weight(1f))
+                        Txt(app.name, type.rowTitle, Modifier.weight(1f), color = nameColor)
                     }
                     Box(Modifier.padding(start = 78.dp, top = 4.dp)) { stamp() }
                 }

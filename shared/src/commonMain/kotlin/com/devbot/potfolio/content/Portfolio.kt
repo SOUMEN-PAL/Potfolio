@@ -163,34 +163,23 @@ fun timelinePoint(date: String): Float? {
 
 private val Months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
-/** Something that happened on a [date] ("2023", "Feb 2025"), named in a couple of words. */
-data class Moment(val date: String, val label: String)
-
-/** A stretch of a job: from [from] to [to] (null is now), and what I built in it. */
-data class Stint(val from: String, val to: String?, val label: String, val built: String)
-
-/** What a number's small drawing in Fig. 0 shows. Only real values: nothing drawn to look like data. */
-sealed interface StatChart {
-    /** A frame-time scale up to [scaleMs] with the [budgetMs] budget marked, every frame inside it. */
-    data class Budget(val budgetMs: Float, val scaleMs: Float) : StatChart
-
-    /** One size shrinking to another, as two bars to the same scale. */
-    data class Shrink(val before: Float, val after: Float) : StatChart
-
-    /** [count] layers as equal bars, with the one at [highlight] (from the top) in redline. */
-    data class Layers(val count: Int, val highlight: Int) : StatChart
-
-    /** A whole split into named parts, in proportion. */
-    data class Parts(val parts: List<Pair<String, Int>>) : StatChart
-}
-
-/** A number, a few words on what it counts, and a small drawing of it. */
-data class GlanceStat(val value: String, val caption: String, val chart: StatChart)
+/** Something that happened on a [date] ("2023", "Feb 2025"), named in a couple of words; Fig. 0 links it to [chapter]. */
+data class Moment(val date: String, val label: String, val chapter: PageSection)
 
 /**
- * Fig. 0, the whole story as one drawing: a column per year with the projects built in it as
- * phones, the moments and the job underneath, the posts, and four numbers. Labels only — the
- * chapters below carry the words. Projects and posts come from the rest of the portfolio.
+ * A stretch of a job: from [from] to [to] (null is now), and what I built in it, which Fig. 0
+ * links to [builtChapter].
+ */
+data class Stint(val from: String, val to: String?, val label: String, val built: String, val builtChapter: PageSection)
+
+/** A chapter's numbered marker on Fig. 0's year band, at the [date] its story starts. */
+data class ChapterMark(val section: PageSection, val date: String)
+
+/**
+ * Fig. 0, the page's index, drawn as the story: a column per year with the projects built in it
+ * as phones, the moments and the job underneath, and a numbered marker for each chapter. Every
+ * phone, icon and marker links to its place further down. Projects and posts come from the rest
+ * of the portfolio.
  */
 data class GlanceFigure(
     val title: String,
@@ -201,8 +190,12 @@ data class GlanceFigure(
     val milestones: List<Moment>,
     val company: String,
     val stints: List<Stint>,
-    /** Measured elsewhere on the page (Fig. 4.3, Fig. 7.2, Appendix A); keep them in step. */
-    val stats: List<GlanceStat>,
+    /** Where the company's bar links to. */
+    val companyChapter: PageSection,
+    /** Where the posts link to. */
+    val postsChapter: PageSection,
+    /** One per section after the prologue: this figure is the page's only index. */
+    val chapters: List<ChapterMark>,
 )
 
 /** Which side project a blueprint illustration shows (drawn in ui/Illustrations.kt). */
@@ -375,21 +368,28 @@ val Me = Portfolio(
         from = 2022,
         now = "Dec 2026",
         milestones = listOf(
-            Moment("2022", "C++ · LPU"),
-            Moment("2023", "GDSC Android"),
-            Moment("Sep 2024", "SIH 2024"),
-            Moment("Feb 2025", "First PR merged"),
+            Moment("2022", "C++ · LPU", PageSection.HelloWorld),
+            Moment("2023", "GDSC Android", PageSection.HelloWorld),
+            Moment("Sep 2024", "SIH 2024", PageSection.Learning),
+            Moment("Feb 2025", "First PR merged", PageSection.FirstPr),
         ),
         company = "Zynetic",
         stints = listOf(
-            Stint("Jun 2025", "May 2026", "Intern", built = "BLE stack"),
-            Stint("May 2026", null, "Engineer", built = "Beacon SDK"),
+            Stint("Jun 2025", "May 2026", "Intern", built = "BLE stack", builtChapter = PageSection.UnderTheUi),
+            Stint("May 2026", null, "Engineer", built = "Beacon SDK", builtChapter = PageSection.UnderTheUi),
         ),
-        stats = listOf(
-            GlanceStat("0", "janky frames at 120 Hz", StatChart.Budget(budgetMs = 8.3f, scaleMs = 16.7f)),
-            GlanceStat("1.1 MB", "onboarding animation, from 3 MB", StatChart.Shrink(before = 3f, after = 1.1f)),
-            GlanceStat("8", "layers the build enforces", StatChart.Layers(count = 8, highlight = 2)),
-            GlanceStat("826", "problems solved", StatChart.Parts(listOf("LeetCode" to 171, "GfG" to 655))),
+        companyChapter = PageSection.Zynetic,
+        postsChapter = PageSection.WritingItDown,
+        chapters = listOf(
+            ChapterMark(PageSection.HelloWorld, "2022"),
+            // Problem solving started with DSA every day on GeeksforGeeks.
+            ChapterMark(PageSection.Practice, "2023"),
+            ChapterMark(PageSection.Learning, "2024"),
+            ChapterMark(PageSection.FirstPr, "Feb 2025"),
+            ChapterMark(PageSection.Zynetic, "Jun 2025"),
+            ChapterMark(PageSection.WritingItDown, "Sep 2025"),
+            ChapterMark(PageSection.UnderTheUi, "2026"),
+            ChapterMark(PageSection.Now, "Dec 2026"),
         ),
     ),
     perf = PerfFigure(
