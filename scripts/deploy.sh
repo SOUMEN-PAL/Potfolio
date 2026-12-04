@@ -34,9 +34,11 @@ find "$dist" -name '*.map' -delete
 
 # Safari 27.2 blanks the page if any Skia wrapper is still a tail call (WebKit bug 329421; see
 # webApp/webpack/skiko-no-tail-call-loader.cjs). Refuse to deploy a bundle the loader missed.
+# (grep exits 1 when it finds nothing, which under pipefail would end the script, hence `|| true`.)
+count() { { grep -oE "$1" "$2" || true; } | wc -l | tr -d ' '; }
 for bundle in "$dist"/originWasmWebApp.js "$dist"/originJsWebApp.js; do
-  unpatched="$(grep -oE '=>\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle" | wc -l | tr -d ' ')"
-  patched="$(grep -oE 'try\{return\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle" | wc -l | tr -d ' ')"
+  unpatched="$(count '=>\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle")"
+  patched="$(count 'try\{return\([A-Za-z_$][A-Za-z0-9_$]*=loadedWasm\._\.' "$bundle")"
   if [ "$unpatched" != 0 ] || [ "$patched" = 0 ]; then
     echo "$(basename "$bundle"): $unpatched Skia wrappers still tail-call Wasm ($patched patched); not deploying." >&2
     exit 1
