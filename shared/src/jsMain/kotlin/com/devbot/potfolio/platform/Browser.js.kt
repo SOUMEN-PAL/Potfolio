@@ -10,9 +10,6 @@ internal actual fun hideHtmlLoader() {
 internal actual fun prefersReducedMotion(): Boolean =
     js("!!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)") as Boolean
 
-internal actual fun prefersDarkScheme(): Boolean =
-    js("!!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)") as Boolean
-
 internal actual fun loadThemePreference(): String? =
     js("(function () { try { return localStorage.getItem('theme'); } catch (e) { return null; } })()") as String?
 
@@ -20,6 +17,8 @@ internal actual fun saveThemePreference(theme: String) {
     val value = theme
     js(
         "(function (t) { try { localStorage.setItem('theme', t); } catch (e) {} " +
-            "document.documentElement.setAttribute('data-theme', t); })(value)",
+            "document.documentElement.setAttribute('data-theme', t); " +
+            "var m = document.querySelector('meta[name=theme-color]'); " +
+            "if (m) m.setAttribute('content', t === 'dark' ? '#1E1F21' : '#F4F6F8'); })(value)",
     )
 }
