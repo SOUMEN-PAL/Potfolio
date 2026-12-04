@@ -1,5 +1,6 @@
 package com.devbot.potfolio.sections
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,12 +11,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devbot.potfolio.construction.construction
+import com.devbot.potfolio.content.Creative
 import com.devbot.potfolio.content.Project
+import com.devbot.potfolio.motion.LocalRevealProgress
 import com.devbot.potfolio.motion.Reveal
 import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalMetrics
@@ -29,8 +36,9 @@ import com.devbot.potfolio.ui.SheetSection
 import com.devbot.potfolio.ui.Txt
 import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.hatched
+import org.jetbrains.compose.resources.painterResource
 
-/** A figure of projects from one chapter: phone screenshots on drafting paper, then the story of each. */
+/** A figure of projects from one chapter: each project's creative, then its story. */
 @Composable
 fun ProjectsSection(projects: List<Project>, kicker: String, title: String) {
     val m = LocalMetrics.current
@@ -68,15 +76,19 @@ private fun ProjectCard(project: Project) {
 }
 
 /**
- * The project's blueprint drawing on the sheet's own paper (the frame is see-through, so the
- * page grid shows behind it), or a type specimen for this site.
+ * The project's creative (its screens, captured on an emulator, on a drawing sheet), or its
+ * blueprint drawing when there isn't one, or a type specimen for this site.
  */
 @Composable
 private fun Thumbnail(project: Project) {
     val type = LocalType.current
     val frame = Modifier.fillMaxWidth().aspectRatio(4f / 3f).border(1.dp, Drafting.Ink)
     val sketch = project.sketch
+    val creative = project.creative
     when {
+        creative != null -> Box(frame) {
+            CreativeImage(creative, project.name, Modifier.fillMaxSize())
+        }
         project.isThisSite -> Box(frame.background(Drafting.Ink), contentAlignment = Alignment.Center) {
             Box(Modifier.border(1.dp, Drafting.RedlineSoft).padding(horizontal = 14.dp, vertical = 4.dp)) {
                 Txt("Aa", type.h2.copy(fontSize = 48.sp), color = Drafting.Paper)
@@ -91,4 +103,23 @@ private fun Thumbnail(project: Project) {
             }
         }
     }
+}
+
+/**
+ * The creative in the page's palette. Nothing loads with the page: both images are fetched once
+ * the card starts to come into view, and both stay loaded, so switching theme never waits.
+ */
+@Composable
+private fun CreativeImage(creative: Creative, name: String, modifier: Modifier) {
+    val reveal = LocalRevealProgress.current
+    val inView by remember { derivedStateOf { reveal() > 0f } }
+    if (!inView) return
+    val light = painterResource(creative.light)
+    val dark = painterResource(creative.dark)
+    Image(
+        painter = if (Drafting.current.isDark) dark else light,
+        contentDescription = "$name: screens from the app running on an Android emulator",
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
 }
