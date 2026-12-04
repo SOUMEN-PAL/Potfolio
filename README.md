@@ -46,21 +46,22 @@ IBM Plex Mono (400), both under the SIL Open Font License.
 
 ## Deploying
 
-The site is served by GitHub Pages from the `gh-pages` branch, at
-<https://soumen-pal.github.io/Potfolio/>. To publish the current commit:
+The site is served by Cloudflare Workers at <https://sudo-apt-install-brain.dev/> (and `www.`).
+[`wrangler.jsonc`](./wrangler.jsonc) names the Worker and the domains it claims. To publish the
+current commit:
 
 ```bash
-scripts/deploy-pages.sh
+scripts/deploy.sh
 ```
 
 It builds Compose's compatibility distribution
 (`./gradlew :webApp:composeCompatibilityBrowserDistribution`): the Wasm app where the browser
 supports WebAssembly GC, the JS app everywhere else. The build runs in a throwaway worktree, so a
-dev server running from your checkout isn't disturbed. `gh-pages` only ever holds the latest
-build; each deploy replaces it.
+dev server running from your checkout isn't disturbed. Each deploy replaces the whole site.
 
-Don't run a production JS build while a JS dev server is running from the same checkout: both
-write to `build/js/packages/`, and the dev server ends up serving a mix of the two.
+The script also writes a `_headers` file that lets browsers keep the content-hashed `.wasm` files
+for good; everything else is checked for a newer copy on each visit, so a deploy shows on the next
+reload. It needs Node (for `npx`) and, once per machine, `npx wrangler login`.
 
 ## Tests
 
