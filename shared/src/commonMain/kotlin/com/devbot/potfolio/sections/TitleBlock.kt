@@ -215,7 +215,7 @@ fun ThemeToggle(modifier: Modifier = Modifier) {
         // Fixed-width slot: "LIGHT" and "DARK" differ in length, and the switch must not move
         // (the theme morph lines the old snapshot up with the new page).
         Box(Modifier.width(46.dp)) {
-            Label(if (dark) "Light" else "Dark", color = Drafting.Ink, softWrap = false)
+            Label(if (dark) "Dark" else "Light", color = Drafting.Ink, softWrap = false)
         }
     }
 }
