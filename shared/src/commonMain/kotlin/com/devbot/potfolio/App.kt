@@ -76,6 +76,7 @@ import com.devbot.potfolio.motion.LocalThemeMorph
 import com.devbot.potfolio.motion.ThemeMorph
 import com.devbot.potfolio.motion.ThemeMorphOverlay
 import com.devbot.potfolio.motion.recordInto
+import com.devbot.potfolio.ui.BackToTop
 
 /** True once the bundled fonts have loaded, so the page never flashes in the fallback font. */
 @Composable
@@ -204,6 +205,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
                 }
             }
             ScrollProgressBar(scroll)
+            BackToTop(scroll)
             if (!metrics.isCompact) CursorReadout(pointer, scroll)
           }
           ThemeMorphOverlay(morph)
