@@ -4,7 +4,7 @@
 The full fonts (fonts/inter_tight_*.ttf) carry about 2,500 characters each, Cyrillic, Greek and
 Vietnamese included, and the browser has to download all four weights before the page can draw.
 This keeps the ranges below and writes the result where Compose loads the fonts from
-(shared/src/commonMain/composeResources/font/). Layout features HarfBuzz turns on by default
+(shared/designsystem/src/commonMain/composeResources/font/). Layout features HarfBuzz turns on by default
 (kerning, ligatures, contextual alternates) are kept, so text shapes exactly as before.
 
 IBM Plex Mono stays whole: its licence reserves the name "Plex" for unmodified copies.
@@ -20,8 +20,9 @@ import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, 'fonts')
-TARGET = os.path.join(ROOT, 'shared', 'src', 'commonMain', 'composeResources', 'font')
-KOTLIN = os.path.join(ROOT, 'shared', 'src', '*Main', 'kotlin', '**', '*.kt')
+TARGET = os.path.join(ROOT, 'shared', 'designsystem', 'src', 'commonMain', 'composeResources', 'font')
+# Every module's sources (glob skips hidden folders such as .claude/worktrees)
+KOTLIN = os.path.join(ROOT, '**', 'src', '*Main', 'kotlin', '**', '*.kt')
 
 # Wide enough for names and words with accents; add a range here before writing in another script.
 RANGES = [

@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsExec
 
 // Renders the portfolio as plain HTML for the production builds of :webApp (see its build file):
-// a small Node program that reads content/Portfolio.kt through :shared and writes the static
+// a small Node program that runs :shared:content's StaticPage.kt over Me.kt and writes the static
 // copy of the page and its structured data. Nothing from here is shipped as code.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -14,7 +14,8 @@ kotlin {
     }
     sourceSets {
         jsMain.dependencies {
-            implementation(project(":shared"))
+            implementation(project(":core:model"))
+            implementation(project(":shared:content"))
         }
     }
 }

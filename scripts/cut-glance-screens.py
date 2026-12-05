@@ -18,7 +18,7 @@ import os
 
 from PIL import Image
 
-DRAWABLE = os.path.join(os.path.dirname(__file__), "..", "shared", "src", "commonMain", "composeResources", "drawable")
+DRAWABLE = os.path.join(os.path.dirname(__file__), "..", "shared", "content", "src", "commonMain", "composeResources", "drawable")
 
 # The screen inside each phone frame, as (left, top, right, bottom) on the 1200 x 900 sheet.
 MIDDLE_OF_THREE = (468, 188, 737, 788)

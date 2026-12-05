@@ -7,7 +7,7 @@
       The page itself is drawn by Compose onto a canvas, which search engines and link
       previews can't read. They get these tags and, in production builds, the page as plain
       HTML (<main id="content">) with its schema.org data, both generated from
-      content/Portfolio.kt. Keep the title and descriptions here in step with it.
+      shared/content/…/Me.kt. Keep the title and descriptions here in step with it.
     -->
     <title>Soumen Pal — Mobile engineer</title>
     <meta name="description" content="Soumen Pal builds mobile apps and the SDKs other apps stand on, including Beacon SDK at Zynetic. Android, iOS and Kotlin Multiplatform.">
@@ -40,12 +40,12 @@
     <!-- The page can't draw until its fonts are in, and the app only asks for them once its .wasm
          has downloaded and started. Fetching them now, alongside the .wasm, takes them off that
          path; Compose's own fetch of the same URLs then gets these responses. Keep in step with
-         theme/Theme.kt. -->
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_regular.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_medium.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_bold.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_extrabold.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/ibm_plex_mono_regular.ttf" as="fetch" crossorigin>
+         PortfolioTheme.kt in shared/designsystem, and with the Res package set in its build file. -->
+    <link rel="preload" href="composeResources/com.devbot.potfolio.shared.designsystem.resources/font/inter_tight_regular.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/com.devbot.potfolio.shared.designsystem.resources/font/inter_tight_medium.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/com.devbot.potfolio.shared.designsystem.resources/font/inter_tight_bold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/com.devbot.potfolio.shared.designsystem.resources/font/inter_tight_extrabold.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="composeResources/com.devbot.potfolio.shared.designsystem.resources/font/ibm_plex_mono_regular.ttf" as="fetch" crossorigin>
 </head>
 <body>
     <!-- Compose draws the page into this element. -->

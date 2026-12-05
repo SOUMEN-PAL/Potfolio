@@ -1,9 +1,9 @@
 package com.devbot.potfolio.seo
 
-import com.devbot.potfolio.content.Me
-import com.devbot.potfolio.content.staticHtml
-import com.devbot.potfolio.content.structuredDataJson
-import com.devbot.potfolio.content.structuredDataScript
+import com.devbot.potfolio.shared.content.Me
+import com.devbot.potfolio.shared.content.staticHtml
+import com.devbot.potfolio.shared.content.structuredDataJson
+import com.devbot.potfolio.shared.content.structuredDataScript
 
 /** Where the site is served; its canonical URL. */
 private const val SiteUrl = "https://sudo-apt-install-brain.dev/"

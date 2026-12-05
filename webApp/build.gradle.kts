@@ -1,28 +1,13 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-
+// The host: the page's entry point, index.html and the styles around the canvas. Its executable
+// (from the convention plugin) is the one that ships.
 plugins {
-    alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.composeMultiplatform)
-    alias(libs.plugins.composeCompiler)
+    id("potfolio.compose.library")
 }
 
 kotlin {
-    js {
-        browser()
-        binaries.executable()
-    }
-
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-        binaries.executable()
-    }
-
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":shared"))
-
-            implementation(libs.compose.ui)
+            implementation(project(":composeApp"))
         }
     }
 }
@@ -30,7 +15,7 @@ kotlin {
 // Compose draws the page on a canvas, which search engines and link previews can't read. The
 // production builds (`wasmJsBrowserDistribution`, `jsBrowserDistribution`, and so the combined
 // `composeCompatibilityBrowserDistribution` that scripts/deploy.sh ships) therefore also carry
-// the portfolio as plain HTML: :seo renders it from content/Portfolio.kt, and it takes the place
+// the portfolio as plain HTML: :seo renders it from Me.kt in :shared:content, and it takes the place
 // of the `<!-- seo:… -->` lines in index.html. The dev server leaves those lines as comments.
 val seoHtml = project(":seo").layout.buildDirectory.dir("seo")
 tasks.withType<Sync>().matching { it.name.endsWith("BrowserDistribution") }.configureEach {
