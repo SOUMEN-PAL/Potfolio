@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import com.devbot.potfolio.content.Principle
 import com.devbot.potfolio.ui.Callout
 import com.devbot.potfolio.ui.Kicker
+import com.devbot.potfolio.ui.dryBrush
 
 /** Prologue: the headline, a short intro, the at-a-glance facts and the ideas I build by. */
 @Composable
@@ -48,18 +49,23 @@ fun StorySection(profile: Profile, principles: List<Principle>) {
         DimensionLine("Modifier.fillMaxWidth()")
         VSpace(28.dp)
         Column(Modifier.fillMaxWidth().construction("Column")) {
-            Txt(
-                "Prologue · ${profile.name}, mobile engineer".uppercase(),
-                type.label.copy(fontSize = type.mono.fontSize),
-                Modifier.padding(bottom = 20.dp),
-            )
+            val prologue = "Prologue · ${profile.name}, mobile engineer"
+            // On the manga page the opening line is the narration caption that starts a story.
+            if (Drafting.isManga) {
+                Kicker(prologue, Modifier.padding(bottom = 24.dp))
+            } else {
+                Txt(prologue.uppercase(), type.label.copy(fontSize = type.mono.fontSize), Modifier.padding(bottom = 20.dp))
+            }
             Box(Modifier.construction("Text(style = displayLarge)", TagSide.End)) {
                 BasicText(
                     text = buildAnnotatedString {
                         append(profile.headline)
-                        withStyle(SpanStyle(color = Drafting.Redline)) { append(profile.headlineAccent) }
+                        // On the manga page the red words take an ink shadow, since a red one would vanish.
+                        val accent = type.display.shadow?.let { SpanStyle(color = Drafting.Redline, shadow = it.copy(color = Drafting.Ink)) }
+                            ?: SpanStyle(color = Drafting.Redline)
+                        withStyle(accent) { append(profile.headlineAccent) }
                     },
-                    modifier = Modifier.widthIn(max = 1100.dp).semantics { heading() },
+                    modifier = Modifier.widthIn(max = 1100.dp).dryBrush().semantics { heading() },
                     style = type.display,
                 )
             }

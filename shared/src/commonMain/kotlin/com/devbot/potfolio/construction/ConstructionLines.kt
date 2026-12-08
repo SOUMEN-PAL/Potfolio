@@ -31,14 +31,22 @@ import kotlin.math.abs
 
 /**
  * Whether the page shows its "construction lines": red outlines and tags that name
- * the Compose layout behind each block. Toggled from the title block.
+ * the Compose layout behind each block. Toggled from the title block, on the drawing sheet only.
  *
  * Everything here is drawn on the canvas only, so it never enters the semantics tree
  * (screen readers skip it) and hiding it doesn't move the layout.
  */
 @Stable
-class ConstructionLines(visible: Boolean = true) {
-    var visible by mutableStateOf(visible)
+class ConstructionLines(on: Boolean = true) {
+    /** Whether the reader wants them, from the switch in the title block. */
+    var on by mutableStateOf(on)
+
+    /**
+     * Whether they're drawn: as the reader chose, but never on the manga page, where tags naming
+     * Compose layouts would read as debugging over the artwork. The choice is kept for the
+     * drawing sheet. Read in draw lambdas, so a switch of look just redraws them.
+     */
+    val visible: Boolean get() = on && !Drafting.isManga
 }
 
 val LocalConstructionLines = staticCompositionLocalOf { ConstructionLines() }
@@ -65,7 +73,7 @@ fun Modifier.construction(
         val p = reveal()
         val stroke = 1.dp.toPx()
         // The outline traces itself clockwise from the top-left as its block scrolls in.
-        if (outline) drawTracedRect(Drafting.Redline, stroke, p)
+        if (outline) drawTracedRect(Drafting.Pencil, stroke, p)
         val tagAlpha = ((p - 0.55f) / 0.35f).coerceIn(0f, 1f)
         if (tagAlpha > 0f) drawTag(tag, side, stroke, tagAlpha)
     }
@@ -105,7 +113,7 @@ private fun DrawScope.drawTag(tag: TextLayoutResult, side: TagSide, stroke: Floa
     val y = -h + stroke
     drawRect(Drafting.Paper, Offset(x, y), Size(w, h), alpha = alpha)
     drawRect(
-        color = Drafting.Redline,
+        color = Drafting.Pencil,
         topLeft = Offset(x + stroke / 2, y + stroke / 2),
         size = Size(w - stroke, h - stroke),
         style = Stroke(stroke),
@@ -132,7 +140,7 @@ fun DimensionLine(label: String, modifier: Modifier = Modifier) {
                 val s = 1.dp.toPx()
                 val cy = size.height / 2
                 val arrow = 6.dp.toPx()
-                val red = Drafting.Redline
+                val red = Drafting.Pencil
                 // Grows out from the middle; the end ticks and arrowheads land when it arrives.
                 val half = size.width / 2 * p
                 val left = size.width / 2 - half

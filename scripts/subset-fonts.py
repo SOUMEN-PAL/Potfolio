@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts Inter Tight down to the characters a Latin-script page can use.
+"""Cuts the page's fonts down to the characters a Latin-script page can use.
 
 The full fonts (fonts/inter_tight_*.ttf) carry about 2,500 characters each, Cyrillic, Greek and
 Vietnamese included, and the browser has to download all four weights before the page can draw.
@@ -8,6 +8,11 @@ This keeps the ranges below and writes the result where Compose loads the fonts 
 (kerning, ligatures, contextual alternates) are kept, so text shapes exactly as before.
 
 IBM Plex Mono stays whole: its licence reserves the name "Plex" for unmodified copies.
+
+The manga look's fonts are cut the same way: Ma Shan Zheng (brush titles) and Shippori Mincho
+(captions and smaller titles), both SIL OFL 1.1 with no reserved names. Their full files are
+Chinese and Japanese fonts of 6 to 9 MB each, so they are not kept in git: MANGA_SOURCES says
+where to download them into fonts/ before running this script.
 
 usage: python3 scripts/subset-fonts.py           writes the subsets (needs fontTools: pip install fonttools)
        python3 scripts/subset-fonts.py --check   only checks that every character in the Kotlin
@@ -22,6 +27,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, 'fonts')
 TARGET = os.path.join(ROOT, 'shared', 'src', 'commonMain', 'composeResources', 'font')
 KOTLIN = os.path.join(ROOT, 'shared', 'src', '*Main', 'kotlin', '**', '*.kt')
+
+# The manga fonts' full files, from Google Fonts' repository; fonts/ keeps them out of git.
+MANGA_SOURCES = {
+    'ma_shan_zheng_regular.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf',
+    'shippori_mincho_medium.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-Medium.ttf',
+    'shippori_mincho_extrabold.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-ExtraBold.ttf',
+}
 
 # Wide enough for names and words with accents; add a range here before writing in another script.
 RANGES = [
@@ -61,7 +73,14 @@ def subset():
     from fontTools.ttLib import TTFont
 
     unicodes = [cp for low, high in RANGES for cp in range(low, high + 1)]
-    for source in sorted(glob.glob(os.path.join(SOURCE, 'inter_tight_*.ttf'))):
+    sources = sorted(glob.glob(os.path.join(SOURCE, 'inter_tight_*.ttf')))
+    for name, url in MANGA_SOURCES.items():
+        path = os.path.join(SOURCE, name)
+        if os.path.exists(path):
+            sources.append(path)
+        else:
+            print(f'{name}: not in fonts/, kept as it is (download it from {url})', file=sys.stderr)
+    for source in sources:
         options = ft.Options()
         options.name_IDs = ['*']           # keep copyright, licence and names as they are
         options.name_languages = ['*']

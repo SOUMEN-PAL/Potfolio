@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +30,8 @@ import com.devbot.potfolio.theme.LocalType
 
 /**
  * A rubber stamp, as on an approved drawing. It lands (drops in from larger and fades up)
- * once its block is most of the way revealed.
+ * once its block is most of the way revealed. On the manga page it is a sound-effect burst
+ * instead, slammed on in [color] with the word lettered across it.
  */
 @Composable
 fun Stamp(
@@ -41,6 +43,10 @@ fun Stamp(
 ) {
     val type = LocalType.current
     val reveal = LocalRevealProgress.current
+    if (Drafting.isManga) {
+        MangaBurst(title, detail, color, rotation, modifier)
+        return
+    }
     Box(
         modifier
             .graphicsLayer {
@@ -64,6 +70,39 @@ fun Stamp(
                 softWrap = false,
             )
             if (detail != null) Txt(detail.uppercase(), type.label.copy(fontSize = 10.sp), color = color, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun MangaBurst(title: String, detail: String?, color: Color, rotation: Float, modifier: Modifier) {
+    val type = LocalType.current
+    val reveal = LocalRevealProgress.current
+    Box(
+        modifier
+            .graphicsLayer {
+                // Slams in: overshoots, then settles, with no fade.
+                val p = ((reveal() - 0.55f) / 0.4f).coerceIn(0f, 1f)
+                alpha = if (p > 0f) 1f else 0f
+                val scale = if (p < 0.6f) 0.4f + p / 0.6f * 0.8f else 1.2f - (p - 0.6f) / 0.4f * 0.2f
+                scaleX = scale
+                scaleY = scale
+                rotationZ = rotation * 1.4f
+            }
+            .burst(seed = title.length, fill = { color })
+            .padding(horizontal = 40.dp, vertical = 18.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Txt(
+                title.uppercase() + "!",
+                // Brushed, like a sound effect lettered onto the art.
+                type.h2.copy(fontSize = 30.sp, lineHeight = 1.1.em, letterSpacing = 0.02.em, shadow = Shadow(Drafting.Ink, Offset(3f, 3f), 0f)),
+                color = Drafting.PaperRaised,
+                softWrap = false,
+            )
+            if (detail != null) {
+                Txt(detail.uppercase(), type.label.copy(fontSize = 10.sp), color = Drafting.PaperRaised, softWrap = false)
+            }
         }
     }
 }

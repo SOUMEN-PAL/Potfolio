@@ -34,6 +34,7 @@ import com.devbot.potfolio.ui.LinkArea
 import com.devbot.potfolio.ui.LinkTarget
 import com.devbot.potfolio.ui.SectionHeading
 import com.devbot.potfolio.ui.SheetSection
+import com.devbot.potfolio.ui.dryBrush
 import com.devbot.potfolio.ui.Split
 import com.devbot.potfolio.ui.TextLink
 import com.devbot.potfolio.ui.Txt
@@ -72,7 +73,7 @@ private fun FeaturedWordmark(sdk: Sdk, profile: Profile, modifier: Modifier) {
     Column(modifier.construction("@Composable fun BeaconSdk()")) {
         Kicker("Part ${sdk.part} · built at ${profile.company}", Modifier.padding(bottom = 14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Txt(sdk.wordmark, type.partName, Modifier.weight(1f, fill = false).parallax(factor = -0.08f))
+            Txt(sdk.wordmark, type.partName, Modifier.weight(1f, fill = false).parallax(factor = -0.08f).dryBrush())
             Callout("A", size = 40.dp, modifier = Modifier.padding(top = 8.dp))
         }
     }

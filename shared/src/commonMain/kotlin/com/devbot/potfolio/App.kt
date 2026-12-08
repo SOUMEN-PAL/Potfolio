@@ -75,8 +75,14 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.devbot.potfolio.motion.LocalThemeMorph
 import com.devbot.potfolio.motion.ThemeMorph
 import com.devbot.potfolio.motion.ThemeMorphOverlay
+import com.devbot.potfolio.motion.ShaderWarmUp
 import com.devbot.potfolio.motion.recordInto
 import com.devbot.potfolio.ui.BackToTop
+import com.devbot.potfolio.ui.PanelOnManga
+import com.devbot.potfolio.ui.ScrollingScreentone
+import com.devbot.potfolio.ui.trimMarks
+import com.devbot.potfolio.platform.loadLookPreference
+import com.devbot.potfolio.theme.Look
 
 /** True once the bundled fonts have loaded, so the page never flashes in the fallback font. */
 @Composable
@@ -86,8 +92,10 @@ internal expect fun rememberFontsReady(): Boolean
 @Preview
 fun App(portfolio: Portfolio = Me) {
     // Light unless the visitor has picked dark with the switch; the system's setting doesn't count.
+    // Likewise the drawing sheet unless they have switched the page to manga.
     remember {
-        Drafting.current = if (loadThemePreference() == "dark") Palette.Dark else Palette.Light
+        val look = if (loadLookPreference() == "manga") Look.Manga else Look.Drafted
+        Drafting.current = Palette.of(look, dark = loadThemePreference() == "dark")
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Drafting.Paper)) {
         val fontsReady = rememberFontsReady()
@@ -116,7 +124,8 @@ private fun PortfolioPage(portfolio: Portfolio) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val navigator = remember(scroll, scope, uriHandler) { PageNavigator(scroll, scope, uriHandler) }
-    val lines = remember { ConstructionLines(visible = true) }
+    val lines = remember { ConstructionLines(on = true) }
+    val manga = Drafting.isManga
     val pointer = remember { PointerTracker() }
     // The page renders through this layer so the theme switch can snapshot it for the morph.
     val pageLayer = rememberGraphicsLayer()
@@ -142,33 +151,47 @@ private fun PortfolioPage(portfolio: Portfolio) {
         LocalThemeMorph provides morph,
     ) {
         Box(Modifier.fillMaxSize().trackPointer(pointer)) {
-          Box(Modifier.fillMaxSize().recordInto(pageLayer).background(Drafting.Paper)) {
-            // The paper grid sits behind the page in the window and slides with the scroll.
-            ScrollingGridPaper(scrollPx = { scroll.value })
+          Box(Modifier.fillMaxSize().recordInto(pageLayer, hidden = { morph.coversPage }).background(Drafting.Paper)) {
+            // The paper grid (screentone on the manga page) sits behind the page in the window
+            // and slides with the scroll.
+            if (manga) ScrollingScreentone(scrollPx = { scroll.value }) else ScrollingGridPaper(scrollPx = { scroll.value })
             Column(
                 Modifier
                     .fillMaxSize()
                     .pointerHoverIcon(cursor)
                     .verticalScroll(scroll)
-                    .padding(metrics.pagePadding),
+                    // The manga page reaches one gutter further out than the drawing sheet, so its
+                    // panels' outer edges land where the sheet's border was and nothing moves on the switch.
+                    .padding(if (manga) metrics.pagePadding - metrics.gutter else metrics.pagePadding),
             ) {
                 // The drawing sheet: a 2dp border around everything, on slightly lighter paper,
-                // with registration marks in the margin when there is room for them.
-                val marks = if (metrics.pagePadding >= 24.dp) Modifier.registrationMarks() else Modifier
+                // with registration marks in the margin when there is room for them. The manga
+                // page has no border, since its panels are inked, and trim marks instead.
+                val room = metrics.pagePadding >= 24.dp
+                val sheet = when {
+                    manga -> Modifier
+                        .then(if (room) Modifier.trimMarks(inset = metrics.gutter) else Modifier)
+                        .background(Drafting.Paper)
+                        .padding(vertical = metrics.gutter / 2)
+                    else -> Modifier
+                        .then(if (room) Modifier.registrationMarks() else Modifier)
+                        .border(2.dp, Drafting.Ink)
+                        .background(Drafting.Paper.copy(alpha = 0.7f))
+                }
                 Column(
                     Modifier
-                        .widthIn(max = 1300.dp)
+                        .widthIn(max = if (manga) 1300.dp + metrics.gutter * 2 else 1300.dp)
                         .fillMaxWidth()
                         .align(Alignment.CenterHorizontally)
-                        .then(marks)
-                        .border(2.dp, Drafting.Ink)
-                        .background(Drafting.Paper.copy(alpha = 0.7f)),
+                        .then(sheet),
                 ) {
                     // Every top-level block is its own layer (chapters make their own), so an animation
                     // or hover in one block redraws that block, not the whole sheet.
                     Layer {
-                        TitleBlock(portfolio.profile)
-                        IndexNav()
+                        PanelOnManga {
+                            TitleBlock(portfolio.profile)
+                            IndexNav()
+                        }
                     }
                     Layer { StorySection(portfolio.profile, portfolio.principles) }
                     // FirstFrameBlocks ends here; each block below waits for its turn.
@@ -201,7 +224,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
                         ContactSection(portfolio.profile, kicker = "Fig. 7.3 · Contact")
                     }
                     if (blocks > 10) Layer { PracticeSection(portfolio.practice, kicker = "Appendix A") }
-                    if (blocks > 11) Layer { FooterBlock(portfolio.profile) }
+                    if (blocks > 11) Layer { PanelOnManga { FooterBlock(portfolio.profile) } }
                 }
             }
             ScrollProgressBar(scroll)
@@ -209,6 +232,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
             if (!metrics.isCompact) CursorReadout(pointer, scroll)
           }
           ThemeMorphOverlay(morph)
+          ShaderWarmUp()
         }
     }
 }

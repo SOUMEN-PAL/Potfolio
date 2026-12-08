@@ -81,6 +81,7 @@ import com.devbot.potfolio.motion.LocalReducedMotion
 import com.devbot.potfolio.motion.LocalRevealProgress
 import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalType
+import com.devbot.potfolio.ui.mangaTone
 import com.devbot.potfolio.ui.IndexTarget
 import com.devbot.potfolio.ui.Label
 import com.devbot.potfolio.ui.LinkArea
@@ -458,7 +459,7 @@ private fun ScreenImage(screen: Screen, name: String, index: Int, modifier: Modi
     Image(
         painter = shown,
         contentDescription = "$name, its main screen",
-        modifier = modifier,
+        modifier = modifier.mangaTone(cell = 2.5.dp),
         contentScale = ContentScale.Crop,
     )
 }
@@ -503,6 +504,7 @@ private fun AppMark(app: ShippedApp, size: Dp, modifier: Modifier) {
             contentDescription = "${app.name} icon",
             modifier = Modifier
                 .fillMaxSize()
+                .mangaTone(cell = 2.5.dp)
                 .clip(shape)
                 .border(if (hovered) 2.dp else 1.dp, if (hovered) Drafting.Redline else Drafting.Hairline, shape),
             contentScale = ContentScale.Crop,

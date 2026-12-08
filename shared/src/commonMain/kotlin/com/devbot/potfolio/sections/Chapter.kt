@@ -50,6 +50,12 @@ import com.devbot.potfolio.ui.Txt
 import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.anchor
 import com.devbot.potfolio.ui.bottomRule
+import com.devbot.potfolio.ui.focusLines
+import com.devbot.potfolio.ui.dryBrush
+import com.devbot.potfolio.ui.mangaPanel
+import com.devbot.potfolio.ui.panelFrame
+import com.devbot.potfolio.ui.SpeechBubble
+import androidx.compose.foundation.layout.height
 
 /**
  * One chapter of the story: its opening words and pull quote, then the figures that belong to it.
@@ -58,8 +64,10 @@ import com.devbot.potfolio.ui.bottomRule
 @Composable
 fun Chapter(text: ChapterText, figures: @Composable ColumnScope.() -> Unit = {}) {
     val m = LocalMetrics.current
+    val palette = LocalPalette.current
     Box(Modifier.fillMaxWidth().anchor(text.section).graphicsLayer()) {
-        if (!m.isCompact) StorySpine(m.sectionPaddingH / 2, Modifier.matchParentSize())
+        // The manga page has gutters between its panels, where a spine would only show in pieces.
+        if (!m.isCompact && !palette.isManga) StorySpine(m.sectionPaddingH / 2, Modifier.matchParentSize())
         Column(Modifier.fillMaxWidth()) {
             ChapterOpening(text)
             figures()
@@ -72,28 +80,33 @@ private fun ChapterOpening(text: ChapterText) {
     val type = LocalType.current
     val m = LocalMetrics.current
     val palette = LocalPalette.current
+    val frame = if (palette.isManga) Modifier.panelFrame(m, slant = m.panelSlant) else Modifier.bottomRule(palette.ink)
     Column(
         Modifier
             .fillMaxWidth()
-            .bottomRule(palette.ink)
+            .then(frame)
             .padding(horizontal = m.sectionPaddingH, vertical = m.sectionPaddingV),
     ) {
         Reveal(Modifier.fillMaxWidth()) {
             Split(stacked = !m.isWide, gap = 56.dp, stackedGap = 12.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.share(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Kicker("Chapter ${text.section.number} · ${text.years}")
-                    // The big sheet numeral: a solid, opaque tint mixed from paper and ink, so the grid
-                    // never shows through it — a touch stronger on dark paper, where a faint tint disappears.
-                    Txt(
-                        text.section.number.toString().padStart(2, '0'),
-                        type.display.copy(
-                            fontSize = if (m.isCompact) 72.sp else 132.sp,
-                            color = lerp(palette.paper, palette.ink, if (palette.isDark) 0.24f else 0.12f),
-                        ),
-                    )
+                    if (palette.isManga) {
+                        ChapterSplash(text.section.number)
+                    } else {
+                        // The big sheet numeral: a solid, opaque tint mixed from paper and ink, so the grid
+                        // never shows through it — a touch stronger on dark paper, where a faint tint disappears.
+                        Txt(
+                            text.section.number.toString().padStart(2, '0'),
+                            type.display.copy(
+                                fontSize = if (m.isCompact) 72.sp else 132.sp,
+                                color = lerp(palette.paper, palette.ink, if (palette.isDark) 0.24f else 0.12f),
+                            ),
+                        )
+                    }
                 }
                 Column(Modifier.share(2.4f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Txt(text.title, type.h2, Modifier.semantics { heading() })
+                    Txt(text.title, type.h2, Modifier.dryBrush().semantics { heading() })
                     text.story.forEachIndexed { i, paragraph ->
                         Txt(
                             paragraph,
@@ -109,11 +122,47 @@ private fun ChapterOpening(text: ChapterText) {
     }
 }
 
-/** A line from one of the posts, set large with an oversized redline quotation mark. */
+/**
+ * The manga chapter's number: lettered huge in solid ink inside its own small panel, with focus
+ * lines rushing in at it, as a chapter's title page announces itself.
+ */
+@Composable
+private fun ChapterSplash(number: Int) {
+    val type = LocalType.current
+    val m = LocalMetrics.current
+    Box(
+        Modifier
+            .padding(top = 10.dp)
+            .fillMaxWidth()
+            .widthIn(max = 360.dp)
+            .height(if (m.isCompact) 130.dp else 200.dp)
+            .mangaPanel(border = 2.dp)
+            .focusLines(count = 140, clear = 0.5f, seed = number * 31),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(
+            number.toString().padStart(2, '0'),
+            type.display.copy(fontSize = if (m.isCompact) 76.sp else 128.sp),
+            Modifier.dryBrush(),
+        )
+    }
+}
+
+/** A line from one of the posts, set large with an oversized redline quotation mark. A speech bubble on the manga page. */
 @Composable
 private fun PullQuote(quote: String, source: String) {
     val type = LocalType.current
     val palette = LocalPalette.current
+    if (palette.isManga) {
+        Column(Modifier.padding(top = 16.dp).widthIn(max = 780.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SpeechBubble {
+                // Set in the mincho, as a line of dialogue is set in a manga.
+                Txt(quote, type.title.copy(fontSize = type.lead.fontSize, lineHeight = 1.45.em), color = palette.ink)
+            }
+            if (source.isNotBlank()) Label(source, Modifier.padding(start = 8.dp))
+        }
+        return
+    }
     Row(Modifier.padding(top = 12.dp).widthIn(max = 780.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Txt("“", type.display.copy(fontSize = 72.sp, lineHeight = 0.9.em), color = palette.redline)
         Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

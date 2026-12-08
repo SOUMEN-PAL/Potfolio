@@ -65,9 +65,6 @@ internal actual fun morphBrush(
     bandPx: Float,
 ): Brush? {
     val effect = effect ?: return null
-    // The snapshot's image shader is made once per wave, on its first frame, and kept on the wave.
-    val image = wave.prepared as? Shader
-        ?: Image.makeFromBitmap(wave.snapshot.asSkiaBitmap()).makeShader(null).also { wave.prepared = it }
     val packed = FloatArray(MaxWaves * 4)
     val count = minOf(cutBy.size, MaxWaves)
     for (i in 0 until count) {
@@ -78,10 +75,14 @@ internal actual fun morphBrush(
         packed[i * 4 + 3] = w.gridOffsetY
     }
     val builder = RuntimeShaderBuilder(effect)
-    builder.child("image", image)
+    builder.child("image", wave.imageShader())
     builder.uniform("waves", packed)
     builder.uniform("count", count)
     builder.uniform("cell", cellPx)
     builder.uniform("band", bandPx)
     return ShaderBrush(builder.makeShader().asComposeShader())
 }
+
+/** The wave's snapshot as Skia's shader takes it: made once, on its first frame, and kept on the wave. */
+internal fun MorphWave.imageShader(): Shader =
+    prepared as? Shader ?: Image.makeFromBitmap(snapshot.asSkiaBitmap()).makeShader(null).also { prepared = it }

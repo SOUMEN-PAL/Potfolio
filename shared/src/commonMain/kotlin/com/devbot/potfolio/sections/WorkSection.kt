@@ -33,6 +33,7 @@ import com.devbot.potfolio.motion.Reveal
 import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalMetrics
 import com.devbot.potfolio.theme.LocalType
+import com.devbot.potfolio.ui.mangaTone
 import com.devbot.potfolio.ui.LinkTarget
 import com.devbot.potfolio.ui.LocalNavigator
 import com.devbot.potfolio.ui.SectionHeading
@@ -124,7 +125,7 @@ private fun AppIcon(app: ShippedApp, size: Dp) {
     val frame = Modifier.size(size).clip(shape).border(1.dp, Drafting.Hairline, shape)
     val icon = app.icon
     if (icon != null) {
-        Image(painterResource(icon), contentDescription = "${app.name} icon", modifier = frame, contentScale = ContentScale.Crop)
+        Image(painterResource(icon), contentDescription = "${app.name} icon", modifier = frame.mangaTone(cell = 2.5.dp), contentScale = ContentScale.Crop)
     } else {
         Box(frame.background(Drafting.PaperRaised), contentAlignment = Alignment.Center) {
             Txt(app.code, LocalType.current.mono, color = Drafting.InkMuted)
@@ -156,17 +157,18 @@ private fun ScreenStrip(app: ShippedApp) {
                     Modifier
                         .height(height)
                         .width(height * shot.aspect)
-                        .border(1.dp, Drafting.Ink)
+                        .border(if (Drafting.isManga) 2.dp else 1.dp, Drafting.Ink)
                         .background(Drafting.PaperRaised)
                         .padding(4.dp),
                 ) {
                     Image(
                         painterResource(shot.image),
                         contentDescription = "${app.name}, store screenshot ${i + 1}",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().mangaTone(),
                         contentScale = ContentScale.Fit,
                         // Store screenshots are bright white; on dark paper, let a little of the paper through.
-                        alpha = if (Drafting.current.isDark) 0.86f else 1f,
+                        // (The manga page prints them in its own ink, which already sits on the paper.)
+                        alpha = if (Drafting.current.isDark && !Drafting.isManga) 0.86f else 1f,
                     )
                 }
                 Txt("${app.code}.${i + 1}", type.monoSmall, color = Drafting.InkMuted)
