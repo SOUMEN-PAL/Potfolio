@@ -33,6 +33,9 @@ import com.devbot.potfolio.construction.LocalConstructionLines
 import com.devbot.potfolio.content.PageSection
 import com.devbot.potfolio.content.Profile
 import com.devbot.potfolio.theme.Drafting
+import com.devbot.potfolio.theme.LocalDraftedType
+import com.devbot.potfolio.ui.draftedHeight
+import com.devbot.potfolio.ui.screentone
 import com.devbot.potfolio.theme.LocalMetrics
 import com.devbot.potfolio.theme.LocalType
 import com.devbot.potfolio.ui.Label
@@ -44,11 +47,21 @@ import com.devbot.potfolio.ui.bottomRule
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.devbot.potfolio.platform.saveThemePreference
-import com.devbot.potfolio.theme.Palette
+import com.devbot.potfolio.motion.MorphStyle
+import com.devbot.potfolio.theme.MangaFontPrefetch
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import com.devbot.potfolio.platform.playMangaEntrance
+import com.devbot.potfolio.platform.primeSound
+import com.devbot.potfolio.motion.flipLook
+import com.devbot.potfolio.motion.flipTheme
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import com.devbot.potfolio.motion.LocalThemeMorph
@@ -60,17 +73,23 @@ import com.devbot.potfolio.motion.LocalThemeMorph
 @Composable
 fun TitleBlock(profile: Profile) {
     val type = LocalType.current
+    val sheet = LocalDraftedType.current
     val m = LocalMetrics.current
+    // On the manga page the labels and the title are lettered in the mincho, which sits taller
+    // than the sheet's type: each keeps the sheet's height, so the switches below stay put.
+    @Composable
+    fun CellLabel(text: String) = Label(text, Modifier.draftedHeight(text.uppercase(), sheet.label))
+    val title = "Portfolio — ${profile.name}"
     val drawing = TitleCell {
-        Label("Drawing")
-        TextLink("Portfolio — ${profile.name}", LinkTarget.Section(PageSection.Prologue), type.drawingTitle)
+        CellLabel("Drawing")
+        TextLink(title, LinkTarget.Section(PageSection.Prologue), type.drawingTitle, Modifier.draftedHeight(title, sheet.drawingTitle))
     }
     val discipline = TitleCell {
-        Label("Discipline")
+        CellLabel("Discipline")
         Txt(profile.disciplines.uppercase(), type.code.copy(letterSpacing = type.label.letterSpacing))
     }
     val revision = TitleCell {
-        Label("Rev")
+        CellLabel("Rev")
         Txt(profile.revision, type.code, color = Drafting.Redline)
     }
     val toggle = TitleCell(padding = 10.dp, centered = true) { ConstructionToggle() }
@@ -122,11 +141,18 @@ private fun VerticalRule() {
     Box(Modifier.fillMaxHeight().width(1.dp).background(Drafting.Ink))
 }
 
-/** Shows or hides the construction lines across the whole page. */
+/**
+ * Shows or hides the construction lines across the whole page. The manga page has none, so there
+ * the switch gives way to a panel of screentone the same size, and the title block keeps its shape.
+ */
 @Composable
 fun ConstructionToggle(modifier: Modifier = Modifier) {
+    if (Drafting.isManga) {
+        Box(modifier.fillMaxWidth().height(44.dp).border(1.dp, Drafting.Ink).screentone())
+        return
+    }
     val lines = LocalConstructionLines.current
-    val on = lines.visible
+    val on = lines.on
     val knobOffset by animateDpAsState(if (on) 18.dp else 0.dp)
     Row(
         modifier
@@ -139,38 +165,119 @@ fun ConstructionToggle(modifier: Modifier = Modifier) {
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Switch,
-                onValueChange = { lines.visible = it },
+                onValueChange = { lines.on = it },
             )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(width = 34.dp, height = 16.dp).background(if (on) Drafting.Redline else Drafting.SwitchOff)) {
+        Box(Modifier.size(width = 34.dp, height = 16.dp).background(if (on) Drafting.Pencil else Drafting.SwitchOff)) {
             Box(Modifier.padding(3.dp).offset(x = knobOffset).size(10.dp).background(Drafting.Paper))
         }
-        Label("Construction lines · ${if (on) "on" else "off"}", color = Drafting.Ink, softWrap = false)
+        SwitchLabel("Construction lines · ${if (on) "on" else "off"}")
     }
 }
 
-/** The sheet's index bar: one link down to Fig. 0, which is the index, and the theme switch. */
+/**
+ * The sheet's index bar: one link down to Fig. 0, which is the index, and the look and theme
+ * switches. On a phone the switches get a row of their own under the link.
+ */
 @Composable
 fun IndexNav() {
     val type = LocalType.current
     val linkStyle = type.mono.copy(letterSpacing = type.label.letterSpacing)
-    Row(
-        Modifier.fillMaxWidth().bottomRule().padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    val index: @Composable (Modifier) -> Unit = { modifier ->
         Row(
-            Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier.padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("INDEX —", linkStyle, color = Drafting.InkMuted)
             TextLink("FIG. 0 ↓", IndexTarget, linkStyle)
         }
-        ThemeToggle()
+    }
+    val bar = Modifier.fillMaxWidth().bottomRule().padding(horizontal = 20.dp, vertical = 10.dp)
+    if (LocalMetrics.current.isCompact) {
+        Column(bar) {
+            index(Modifier)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                LookToggle()
+                ThemeToggle()
+            }
+        }
+    } else {
+        Row(bar, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            index(Modifier.weight(1f))
+            LookToggle()
+            ThemeToggle()
+        }
+    }
+}
+
+/**
+ * Switches the whole page between the drawing sheet and the manga page, and remembers the
+ * choice. Into manga the sheet is slashed into slabs that tumble away in 3D while an eye opens
+ * behind them, and the manga page is in its pupil; back to the drawing sheet it plays the dot wave.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun LookToggle(modifier: Modifier = Modifier) {
+    val manga = Drafting.isManga
+    val morph = LocalThemeMorph.current
+    var center by remember { mutableStateOf(Offset.Zero) }
+    // Shut while any morph plays: a switch between looks plays alone, start to finish.
+    val enabled = morph?.isRunning != true
+    Row(
+        modifier
+            .heightIn(min = 44.dp)
+            .onGloballyPositioned { center = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            // The pointer on the switch is the cue to start loading the manga fonts.
+            .onPointerEvent(PointerEventType.Enter) { MangaFontPrefetch.wanted = true }
+            .toggleable(
+                value = manga,
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Switch,
+                onValueChange = { on ->
+                    val style = if (on) MorphStyle.EyeCut else MorphStyle.Dots
+                    // Into manga it plays with sound; the browser only allows that from this click.
+                    if (on) primeSound()
+                    if (morph != null) {
+                        morph.toggle(
+                            center, style, exclusive = true,
+                            onStart = { if (on) playMangaEntrance(1) },
+                            onFlip = { if (on) playMangaEntrance(2) },
+                            flip = ::flipLook,
+                        )
+                    } else {
+                        flipLook()
+                    }
+                },
+            )
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // A speech bubble, filled while the page is manga.
+        Spacer(
+            Modifier.size(width = 18.dp, height = 16.dp).drawBehind {
+                val s = 1.dp.toPx()
+                val body = size.height * 0.74f
+                val bubble = Path().apply {
+                    addOval(Rect(s, s, size.width - s, body))
+                    moveTo(size.width * 0.3f, body - s * 2)
+                    lineTo(size.width * 0.12f, size.height - s / 2)
+                    lineTo(size.width * 0.52f, body - s * 2)
+                    close()
+                }
+                if (manga) drawPath(bubble, Drafting.Ink) else drawPath(bubble, Drafting.Ink, style = Stroke(s))
+            },
+        )
+        // Fixed width, so the switch stays put whichever state it names.
+        Box(Modifier.width(92.dp)) { SwitchLabel("Manga · ${if (manga) "on" else "off"}") }
     }
 }
 
@@ -179,25 +286,26 @@ fun IndexNav() {
 fun ThemeToggle(modifier: Modifier = Modifier) {
     val dark = Drafting.current.isDark
     val morph = LocalThemeMorph.current
+    // Shut only while the look is switching; theme presses may layer over each other.
+    val enabled = morph?.isExclusive != true
     // Where the switch sits on screen, so the morph's ripple starts from it.
     var center by remember { mutableStateOf(Offset.Zero) }
     Row(
         modifier
             .heightIn(min = 44.dp)
             .onGloballyPositioned { center = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .toggleable(
                 value = dark,
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Switch,
-                onValueChange = { on ->
-                    if (morph != null) {
-                        morph.toggle(center)
-                    } else {
-                        Drafting.current = if (on) Palette.Dark else Palette.Light
-                        saveThemePreference(if (on) "dark" else "light")
-                    }
+                onValueChange = {
+                    // On the manga page the new theme splashes over the old one like thrown ink.
+                    val style = if (Drafting.isManga) MorphStyle.Ink else MorphStyle.Dots
+                    if (morph != null) morph.toggle(center, style) else flipTheme()
                 },
             )
             .padding(horizontal = 6.dp),
@@ -214,8 +322,12 @@ fun ThemeToggle(modifier: Modifier = Modifier) {
         )
         // Fixed-width slot: "LIGHT" and "DARK" differ in length, and the switch must not move
         // (the theme morph lines the old snapshot up with the new page).
-        Box(Modifier.width(46.dp)) {
-            Label(if (dark) "Dark" else "Light", color = Drafting.Ink, softWrap = false)
-        }
+        Box(Modifier.width(46.dp)) { SwitchLabel(if (dark) "Dark" else "Light") }
     }
+}
+
+/** A switch's label, set the same in both looks so the switch keeps its size and place. */
+@Composable
+private fun SwitchLabel(text: String) {
+    Txt(text.uppercase(), LocalType.current.control, softWrap = false)
 }

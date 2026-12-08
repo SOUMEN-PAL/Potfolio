@@ -168,7 +168,7 @@ fun BoxScope.CursorReadout(tracker: PointerTracker, scroll: ScrollState) {
                 onDrawBehind {
                     val p = tracker.position ?: return@onDrawBehind
                     if (!lines.visible) return@onDrawBehind
-                    val faint = Drafting.Redline.copy(alpha = 0.35f)
+                    val faint = Drafting.Pencil.copy(alpha = 0.35f)
                     drawLine(faint, Offset(0f, p.y), Offset(size.width, p.y), s, pathEffect = dash)
                     drawLine(faint, Offset(p.x, 0f), Offset(p.x, size.height), s, pathEffect = dash)
                     val x = (p.x / density).roundToInt()

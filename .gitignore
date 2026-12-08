@@ -17,3 +17,7 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# The manga fonts, full: 6 to 9 MB each. scripts/subset-fonts.py says where to get them.
+fonts/ma_shan_zheng_regular.ttf
+fonts/shippori_mincho_*.ttf

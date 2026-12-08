@@ -39,6 +39,7 @@ import com.devbot.potfolio.ui.SheetSection
 import com.devbot.potfolio.ui.Txt
 import com.devbot.potfolio.ui.VSpace
 import com.devbot.potfolio.ui.hatched
+import com.devbot.potfolio.ui.mangaTone
 import org.jetbrains.compose.resources.painterResource
 
 /** A figure of projects from one chapter: each project's creative, then its story. */
@@ -87,12 +88,13 @@ private fun ProjectCard(project: Project) {
 @Composable
 private fun Thumbnail(project: Project) {
     val type = LocalType.current
-    val frame = Modifier.fillMaxWidth().aspectRatio(4f / 3f).border(1.dp, Drafting.Ink)
+    // A manga panel inks its frames heavier.
+    val frame = Modifier.fillMaxWidth().aspectRatio(4f / 3f).border(if (Drafting.isManga) 2.dp else 1.dp, Drafting.Ink)
     val sketch = project.sketch
     val creative = project.creative
     when {
         creative != null -> Box(frame) {
-            CreativeImage(creative, project.name, Modifier.fillMaxSize())
+            CreativeImage(creative, project.name, Modifier.fillMaxSize().mangaTone())
         }
         project.isThisSite -> Box(frame.background(Drafting.Ink), contentAlignment = Alignment.Center) {
             Box(Modifier.border(1.dp, Drafting.RedlineSoft).padding(horizontal = 14.dp, vertical = 4.dp)) {

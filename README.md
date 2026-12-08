@@ -5,6 +5,31 @@ fallback for older browsers). The look is "Drafted": an engineering drawing shee
 type, and a **Construction lines** switch that outlines each block and names the Compose layout
 behind it.
 
+A second look, **Manga**, is one switch away in the index bar and remembered in `localStorage`
+(`look`). The same page is redrawn as a manga page: inked, slanted panels with gutters, a
+screentone backdrop, caption-box kickers, italic lettering with a hard spot-red shadow, chapter
+numbers in focus-line panels, pull quotes in speech bubbles, stamps as sound-effect bursts, and
+every picture printed in halftone dots. The construction lines belong to the drawing sheet: the
+manga page has none, and their switch gives way to a panel of screentone. It has its own light
+(cream page, sumi ink) and dark (the page printed negative). Switching between them splats ink
+across the page and then paints it into the new theme in six quick brush strokes, with bristly
+fronts and dry, streaky edges: three broad ones along the screen, back and forth from the switch,
+and between them two across it and one on the slant. Switching into manga slashes the sheet into
+slabs that tumble away in 3D (perspective drawn with Skia, after a three.js prototype) over a
+montage of glaring eyes in wedge-cut panels; the hero eye awakens and its pupil opens onto the
+manga page. It plays with synthesised sound (Web Audio, no files), and the switch is shut while it
+plays. Everything it draws is cheap for Skia on WebGL: shaders for tone, irises and speed lines,
+convex fills and round-capped strokes, no masked clips, and the page underneath isn't drawn while
+the transition hides it. The page's own shader effects (halftone, dry brush) are cropped to their
+elements: Skia can't tell what a runtime shader does to transparent pixels, so uncropped, each one
+was filtered across the whole screen on every frame the page redrew. Its big titles are brushed in
+Ma Shan Zheng with a dry-brush shader on them, and its labels and captions are set in Shippori
+Mincho (both SIL OFL, cut down to Latin like Inter Tight, and loaded only once the page is manga or
+the pointer reaches its switch). The look lives in `Palette.look`; the drawing kit is
+`ui/Manga.kt`, the light ↔ dark ink `motion/InkPaint.kt` (its shader in `motion/InkShader.web.kt`),
+the switch into manga `motion/EyeCut.kt` (its shaders in `motion/EyeCutShaders.web.kt`) and the
+halftone and dry-brush shaders `ui/MangaEffects.web.kt`.
+
 ## Editing the content
 
 Everything the page says is in

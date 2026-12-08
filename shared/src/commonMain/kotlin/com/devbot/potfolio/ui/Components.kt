@@ -40,12 +40,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.devbot.potfolio.motion.Reveal
 import com.devbot.potfolio.theme.Drafting
 import com.devbot.potfolio.theme.LocalMetrics
+import com.devbot.potfolio.theme.Metrics
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
 import com.devbot.potfolio.theme.LocalType
 
 // ---- Rules, paper and hatching -------------------------------------------------------
@@ -115,8 +122,11 @@ fun Layer(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().graphicsLayer(), content = content)
 }
 
-/** 45° hatching, the drawing convention for "something goes here". */
-fun Modifier.hatched(color: Color = Drafting.Hatch, spacing: Dp = 10.dp): Modifier = clipToBounds().drawBehind {
+/** 45° hatching, the drawing convention for "something goes here". Screentone on the manga page. */
+fun Modifier.hatched(color: Color = Drafting.Hatch, spacing: Dp = 10.dp): Modifier =
+    if (Drafting.isManga) screentone(fade = true) { color } else hatchLines(color, spacing)
+
+private fun Modifier.hatchLines(color: Color, spacing: Dp): Modifier = clipToBounds().drawBehind {
     val step = spacing.toPx()
     val s = 1.dp.toPx()
     var x = -size.height
@@ -154,6 +164,26 @@ fun Txt(
     )
 }
 
+/**
+ * On the manga page, lays out [text] at the height it takes on the drawing sheet in
+ * [draftedStyle] at the same width, centred in it. The manga fonts sit taller than the sheet's at
+ * the same line height (Compose trims a line's leading down to the font's own ascent and
+ * descent, and the mincho's are larger), so without this a block of them grows by a few pixels
+ * and everything below it shifts when the look changes. If the lettering wraps to more lines than
+ * the sheet's would, it keeps its own height. Does nothing on the drawing sheet.
+ */
+@Composable
+fun Modifier.draftedHeight(text: String, draftedStyle: TextStyle): Modifier {
+    if (!Drafting.isManga) return this
+    val measurer = rememberTextMeasurer()
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val sheet = measurer.measure(text, draftedStyle, constraints = Constraints(maxWidth = constraints.maxWidth)).size.height
+        val height = constraints.constrainHeight(if (placeable.height > sheet * 1.4f) placeable.height else sheet)
+        layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+    }
+}
+
 /** Mono, upper-case annotation text such as "DRAWING" or "TARGETS". */
 @Composable
 fun Label(
@@ -165,10 +195,20 @@ fun Label(
     Txt(text.uppercase(), LocalType.current.label, modifier, color, softWrap)
 }
 
-/** Red section number, e.g. "3 — PARTS". */
+/** Red section number, e.g. "3 — PARTS". On the manga page, a black narration caption. */
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier) {
-    Txt(text.uppercase(), LocalType.current.kicker, modifier)
+    if (Drafting.isManga) {
+        Box(modifier) {
+            Txt(
+                text.uppercase(),
+                LocalType.current.kicker,
+                Modifier.background(Drafting.Ink).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    } else {
+        Txt(text.uppercase(), LocalType.current.kicker, modifier)
+    }
 }
 
 /** Text with a hand-drawn underline under every line, e.g. the big email address. */
@@ -253,9 +293,18 @@ fun TextLink(
 
 // ---- Drawing furniture ---------------------------------------------------------------
 
-/** A circled reference letter, like "A" pointing from Fig. 1 to part 01. */
+/** A circled reference letter, like "A" pointing from Fig. 1 to part 01. On the manga page, a solid red disc. */
 @Composable
 fun Callout(letter: String, size: Dp = 30.dp, modifier: Modifier = Modifier) {
+    if (Drafting.isManga) {
+        Box(
+            modifier.size(size).background(Drafting.Redline, CircleShape).border(2.dp, Drafting.Ink, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Txt(letter, LocalType.current.boxTitle.copy(fontSize = (size.value * 0.5f).sp), color = Drafting.PaperRaised)
+        }
+        return
+    }
     Box(
         modifier.size(size).border(1.5.dp, Drafting.Redline, CircleShape),
         contentAlignment = Alignment.Center,
@@ -275,7 +324,9 @@ fun SectionHeading(
     titleStyle: TextStyle = LocalType.current.h2,
     trailing: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    val heading = Modifier.semantics { heading() }
+    // Brushed titles get the dry-brush ink; the set ones (mincho) stay clean.
+    val brushed = titleStyle.fontFamily == LocalType.current.display.fontFamily && Drafting.isManga
+    val heading = (if (brushed) Modifier.dryBrush() else Modifier).semantics { heading() }
     if (LocalMetrics.current.isCompact) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Kicker(kicker)
@@ -291,7 +342,10 @@ fun SectionHeading(
     }
 }
 
-/** A full-width section of the sheet, ruled off at the bottom and registered for the index. */
+/**
+ * A full-width section of the sheet, ruled off at the bottom and registered for the index.
+ * On the manga page it is a panel instead, slanted, with a gutter around it.
+ */
 @Composable
 fun SheetSection(
     modifier: Modifier = Modifier,
@@ -299,10 +353,15 @@ fun SheetSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val m = LocalMetrics.current
+    val frame = if (Drafting.isManga) {
+        Modifier.panelFrame(m, slant = m.panelSlant)
+    } else {
+        Modifier.bottomRule(width = bottomRuleWidth)
+    }
     Column(
         modifier
             .fillMaxWidth()
-            .bottomRule(width = bottomRuleWidth)
+            .then(frame)
             .padding(horizontal = m.sectionPaddingH, vertical = m.sectionPaddingV),
     ) {
         // The whole section slides in once, and its construction lines trace with it.
@@ -310,6 +369,17 @@ fun SheetSection(
             Column(Modifier.fillMaxWidth(), content = content)
         }
     }
+}
+
+/** A manga panel with its share of the gutter around it: half a gutter above and below, a full one at the sides. */
+fun Modifier.panelFrame(m: Metrics, slant: Dp = 0.dp): Modifier =
+    padding(horizontal = m.gutter, vertical = m.gutter / 2).mangaPanel(slant)
+
+/** On the manga page, frames [content] as a flat panel; on the drawing sheet, leaves it as it is. */
+@Composable
+fun PanelOnManga(content: @Composable ColumnScope.() -> Unit) {
+    val frame = if (Drafting.isManga) Modifier.panelFrame(LocalMetrics.current) else Modifier
+    Column(Modifier.fillMaxWidth().then(frame), content = content)
 }
 
 @Composable
