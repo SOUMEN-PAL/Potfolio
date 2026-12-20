@@ -77,6 +77,7 @@ data class Profile(
     val github: Handle,
     val linkedin: Handle,
     val medium: Handle,
+    /** The PDF scripts/build-resume.sh typesets. Null takes the résumé button off the page. */
     val resumeUrl: String?,
     val year: String,
 )
@@ -343,7 +344,7 @@ val Me = Portfolio(
         github = Handle("SOUMEN-PAL", "https://github.com/SOUMEN-PAL"),
         linkedin = Handle("soumen-pal", "https://www.linkedin.com/in/soumen-pal-a8598b245/"),
         medium = Handle("@soumenpal3241", "https://medium.com/@soumenpal3241"),
-        resumeUrl = null,
+        resumeUrl = "Soumen-Pal-Resume.pdf",
         year = "2026",
     ),
     principles = listOf(

@@ -35,3 +35,6 @@ internal expect fun primeSound()
  * and a rising whoosh into a last hit as the pupil opens onto the page.
  */
 internal expect fun playMangaEntrance(part: Int)
+
+/** Saves the file at [url], which must be on this site, to the visitor's downloads as [fileName]. */
+internal expect fun downloadFile(url: String, fileName: String)

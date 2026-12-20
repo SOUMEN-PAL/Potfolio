@@ -1,0 +1,280 @@
+\documentclass[10pt, letterpaper]{article}
+
+% Packages:
+\usepackage[
+    top=1.5cm,
+    bottom=1.5cm,
+    left=1.5cm,
+    right=1.5cm,
+    footskip=1.0cm,
+]{geometry}
+\usepackage{titlesec}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[dvipsnames]{xcolor}
+\definecolor{primaryColor}{RGB}{0, 0, 0}
+\usepackage{enumitem}
+\usepackage{fontawesome5}
+\usepackage{amsmath}
+\usepackage[
+    pdftitle={Soumen Pal's Resume},
+    pdfauthor={Soumen Pal},
+    pdfcreator={LaTeX with RenderCV},
+    colorlinks=true,
+    urlcolor=primaryColor
+]{hyperref}
+\usepackage[pscoord]{eso-pic}
+\usepackage{calc}
+\usepackage{bookmark}
+\usepackage{lastpage}
+\usepackage{changepage}
+\usepackage{paracol}
+\usepackage{ifthen}
+\usepackage{needspace}
+\usepackage{iftex}
+
+\ifPDFTeX
+    \input{glyphtounicode}
+    \pdfgentounicode=1
+    \usepackage[T1]{fontenc}
+    \usepackage[utf8]{inputenc}
+    \usepackage{lmodern}
+\else
+    \usepackage[T1]{fontenc} % keeps Charter working in XeTeX/Tectonic
+\fi
+
+\usepackage{charter}
+
+\raggedright
+\AtBeginEnvironment{adjustwidth}{\partopsep0pt}
+\pagestyle{empty}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\topskip}{0pt}
+\setlength{\columnsep}{0.15cm}
+\pagenumbering{gobble}
+
+\titleformat{\section}{\needspace{4\baselineskip}\bfseries\large}{}{0pt}{}[\vspace{1pt}\titlerule]
+
+\titlespacing{\section}{-1pt}{0.25cm}{0.15cm}
+
+\renewcommand\labelitemi{$\vcenter{\hbox{\small$\bullet$}}$}
+\newenvironment{highlights}{
+    \begin{itemize}[
+        topsep=0.10cm,
+        parsep=0.10cm,
+        partopsep=0pt,
+        itemsep=0pt,
+        leftmargin=0cm + 10pt
+    ]
+}{
+    \end{itemize}
+}
+
+\newenvironment{onecolentry}{
+    \begin{adjustwidth}{0cm + 0.00001cm}{0cm + 0.00001cm}
+}{
+    \end{adjustwidth}
+}
+
+\newenvironment{twocolentry}[2][]{
+    \onecolentry
+    \def\secondColumn{#2}
+    \setcolumnwidth{\fill, 4.5cm}
+    \begin{paracol}{2}
+}{
+    \switchcolumn \raggedleft \secondColumn
+    \end{paracol}
+    \endonecolentry
+}
+
+\newenvironment{threecolentry}[3][]{
+    \onecolentry
+    \def\thirdColumn{#3}
+    \setcolumnwidth{, \fill, 4.5cm}
+    \begin{paracol}{3}
+    {\raggedright #2} \switchcolumn
+}{
+    \switchcolumn \raggedleft \thirdColumn
+    \end{paracol}
+    \endonecolentry
+}
+
+\newenvironment{header}{
+    \setlength{\topsep}{0pt}\par\kern\topsep\centering\linespread{1.5}
+}{
+    \par\kern\topsep
+}
+
+\newcommand{\placelastupdatedtext}{%
+  \AddToShipoutPictureFG*{%
+    \put(
+        \LenToUnit{\paperwidth-2cm-0.05cm},
+        \LenToUnit{\paperheight-1.0cm}
+    ){\vtop{{\null}\makebox[0pt][c]{
+        \small\color{gray}\textit{Last updated in December 2026}\hspace{\widthof{Last updated in December 2026}}
+    }}}%
+  }%
+}
+
+\let\hrefWithoutArrow\href
+
+\begin{document}
+    \newcommand{\AND}{\unskip
+        \cleaders\copy\ANDbox\hskip\wd\ANDbox
+        \ignorespaces
+    }
+    \newsavebox\ANDbox
+    \sbox\ANDbox{$|$}
+
+    \begin{header}
+        \fontsize{25pt}{25pt}\selectfont \textcolor{Blue}{Soumen Pal}
+
+        \vspace{5pt}
+
+        \normalsize
+        \mbox{India}%
+        \kern 5.0pt%
+        \AND%
+        \kern 5.0pt%
+        \mbox{soumenpal3241@gmail.com}%
+        \kern 5.0pt%
+        \AND%
+        \kern 5.0pt%
+        \mbox{+91 7056197530}%
+        \kern 5.0pt%
+        \AND%
+        \kern 5.0pt%
+        \mbox{\hrefWithoutArrow{https://sudo-apt-install-brain.dev/}{Portfolio}}%
+        \kern 5.0pt%
+        \AND%
+        \kern 5.0pt%
+        \mbox{\hrefWithoutArrow{https://github.com/SOUMEN-PAL}{@Github}}%
+        \kern 5.0pt%
+        \AND%
+        \kern 5.0pt%
+        \mbox{\hrefWithoutArrow{https://www.linkedin.com/in/soumen-pal-a8598b245/}{LinkedIn}}%
+        \kern 5.0pt%
+        \mbox{\hrefWithoutArrow{https://drive.google.com/file/d/1qceBeeAGQ1AOU3FlLzCwyQOM8IJnuPV6/view?usp=sharing}{| Amcat}}%
+    \end{header}
+
+    \vspace{5pt - 0.3cm}
+
+    \section{Skills}
+
+        \begin{onecolentry}
+            \textbf{Languages:} Kotlin, Java, Swift, Python, C++
+        \end{onecolentry}
+
+        \vspace{0.12cm}
+
+        \begin{onecolentry}
+            \textbf{Android \& Architecture:} Android SDK, Jetpack Compose, Compose Multiplatform, KMP, SDK/library design, MVVM, Clean Architecture, multi-module projects, Navigation Compose, Room, Koin, WorkManager, Gradle
+        \end{onecolentry}
+
+        \vspace{0.12cm}
+
+        \begin{onecolentry}
+            \textbf{Networking \& Data:} Ktor, OkHttp, REST/JSON, Room, DataStore, Firebase (Crashlytics, Performance, Analytics), OneSignal, push \& live notifications, in-app messaging, BLE
+        \end{onecolentry}
+
+        \vspace{0.12cm}
+
+        \begin{onecolentry}
+            \textbf{Testing \& Delivery:} JUnit, kotlin.test, Espresso, unit/UI testing, code reviews, Git, ktlint, detekt, Agile
+        \end{onecolentry}
+
+        \vspace{0.12cm}
+
+    \section{Experience}
+
+        \begin{twocolentry}{
+            May 2026 -- Present
+        }
+        \setlength{\leftskip}{0.5cm}
+            \textbf{\large Zynetic} \textbf{(} Software Engineer -- Mobile Applications \textbf{)}
+        \end{twocolentry}
+            \begin{onecolentry}
+            \begin{highlights}
+            \setlength{\leftskip}{0.8cm}
+
+            \item \textbf{Beacon SDK (Creator):} Built a \textbf{Kotlin Multiplatform SDK} for Zynetic's self-hosted messaging platform, delivering \textbf{push, live notifications, and in-app messages} on Android and iOS, with a Compose Multiplatform UI module (\texttt{beacon-compose}) and a dependency-free \textbf{Web SDK} for browser push.
+
+            \item \textbf{SDK Migration:} Replaced a third-party push SDK whose thread contention had spiked \textbf{ANRs from 0.1\% to 40\%}; mirrored the \textbf{OneSignal SDK 5 API} so moving an app to Beacon is largely a search-and-replace.
+
+            \item \textbf{Cross-Platform Product Ownership:} Build and maintain \textbf{production KMP apps} across Zynetic's product suite---an EV charging consumer app (\textit{ZyneticAE}), a \textbf{field-engineering app} with offline-first workflows, and \textbf{Z1}, a charger-owner app with native BLE configuration; collaborate with product, design, and backend teams.
+
+            \item \textbf{Production Architecture:} Lead \textbf{modular Clean Architecture + MVVM} across KMP projects with \textit{Koin DI}, \textit{Navigation Compose}, and feature modules; review code and write unit tests with \textbf{JUnit and kotlin.test}.
+
+            \item \textbf{REST \& Cloud Integration:} Integrate \textbf{RESTful APIs and WebSockets} via \textit{Ktor and OkHttp}; add \textit{Room, DataStore}, session recovery, offline caching, and secure token handling; monitor production with \textbf{Firebase Crashlytics}.
+
+            \item \textbf{Background \& Offline Sync:} Built \textbf{WorkManager-based workers} for background location updates and offline form sync in the engineer app; applied offline-first patterns with local Room drafts and background retry logic.
+
+            \item \textbf{BLE System Design:} Architected \textbf{cross-platform BLE modules} in Z1 (\textit{Android GATT + iOS CoreBluetooth}) with scan/connect, GATT read-write, connection state management, and reconnect policies; built \textbf{Swift--Kotlin interop} for shared BLE protocol logic, reducing redundant code by \textbf{30--35\%}.
+
+            \item \textbf{Payment Integration:} Built a \textbf{Stripe-like, Compose-first payment API} over Razorpay's \textbf{Activity-coupled SDK} via the \textbf{Activity Result API} and a callback delegate; reverse-engineered its undocumented \texttt{CheckoutActivity} and shared checkout, order, and \textbf{signature-verification} logic via an \textbf{Android/iOS KMP bridge}.
+
+
+            \end{highlights}
+            \end{onecolentry}
+
+        \vspace{0.1cm}
+
+        \begin{twocolentry}{
+            Jun 2025 -- Apr 2026
+        }
+        \setlength{\leftskip}{0.5cm}
+            \textbf{\large Zynetic} \textbf{(} Software Engineer Intern -- Mobile Applications \textbf{)}
+        \end{twocolentry}
+            \begin{onecolentry}
+            \begin{highlights}
+            \setlength{\leftskip}{0.8cm}
+
+            \item Built \textbf{shared KMP modules} with \textit{Koin DI and Ktor networking} for authentication, onboarding, persistence, and REST/WebSocket integrations across Android and iOS.
+
+            \item Implemented initial \textbf{BLE integration modules} and cross-platform abstractions in Z1; validated GATT workflows and charger protocol logic with hardware teams.
+
+            \item Contributed to \textbf{Compose Multiplatform UI} and MVVM feature modules; integrated \textit{Room/DataStore} and resolved production bugs from QA feedback.
+
+            \end{highlights}
+            \end{onecolentry}
+
+
+    \section{Projects}
+
+        \begin{twocolentry}{
+            Oct 2024
+        }
+            \textbf{\large APYLOCK} | \href{https://github.com/SOUMEN-PAL/ApyLock}{\textcolor{blue}{GitHub}} | Kotlin, MVVM, Room, Navigation Compose
+        \end{twocolentry}
+
+        \begin{onecolentry}
+            \href{https://drive.google.com/file/d/1EFOAjQaVMkpxictZH2O3mipwM-v1ERyi/view?usp=sharing}{\textbf{\textcolor{blue}{App Download Link \faDownload}}}
+        \end{onecolentry}
+
+        \vspace{0.05cm}
+        \begin{onecolentry}
+            \textit{Productivity app that blocks distractions and helps users stay organized.}
+        \end{onecolentry}
+
+        \begin{onecolentry}
+            \begin{highlights}
+            \setlength{\leftskip}{0.5cm}
+                \item Built a \textbf{custom Accessibility Service} to block apps permanently or on a schedule.
+
+                \item Structured the app with \textbf{MVVM + Clean Architecture} (domain/data/presentation layers).
+
+                \item Ensured compatibility from \textbf{Android 7.0 to 14+} using LTS libraries, expanding potential user coverage by \textbf{50\%}.
+            \end{highlights}
+        \end{onecolentry}
+
+    \section{Education}
+
+        \begin{twocolentry}{
+            2022 -- 2026
+        }
+            \textbf{Lovely Professional University, India}, BTech in Computer Science | CGPA: 8.22
+        \end{twocolentry}
+
+
+\end{document}

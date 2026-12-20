@@ -101,3 +101,10 @@ private fun playMangaEntranceJs(part: Int): Unit = js(
 internal actual fun primeSound() = primeSoundJs()
 
 internal actual fun playMangaEntrance(part: Int) = playMangaEntranceJs(part)
+
+private fun downloadFileJs(url: String, fileName: String): Unit = js(
+    "(function () { var a = document.createElement('a'); a.href = url; a.download = fileName; " +
+        "document.body.appendChild(a); a.click(); a.remove(); })()",
+)
+
+internal actual fun downloadFile(url: String, fileName: String) = downloadFileJs(url, fileName)
