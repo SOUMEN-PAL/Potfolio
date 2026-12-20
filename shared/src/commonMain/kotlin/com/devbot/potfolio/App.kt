@@ -2,9 +2,11 @@ package com.devbot.potfolio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,6 +49,7 @@ import com.devbot.potfolio.ui.gridPaper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +82,8 @@ import com.devbot.potfolio.motion.ShaderWarmUp
 import com.devbot.potfolio.motion.recordInto
 import com.devbot.potfolio.ui.BackToTop
 import com.devbot.potfolio.ui.PanelOnManga
+import com.devbot.potfolio.ui.ResumeButton
+import com.devbot.potfolio.ui.ResumeViewer
 import com.devbot.potfolio.ui.ScrollingScreentone
 import com.devbot.potfolio.ui.trimMarks
 import com.devbot.potfolio.platform.loadLookPreference
@@ -127,6 +132,7 @@ private fun PortfolioPage(portfolio: Portfolio) {
     val lines = remember { ConstructionLines(on = true) }
     val manga = Drafting.isManga
     val pointer = remember { PointerTracker() }
+    var resumeOpen by remember { mutableStateOf(false) }
     // The page renders through this layer so the theme switch can snapshot it for the morph.
     val pageLayer = rememberGraphicsLayer()
     val reducedMotion = LocalReducedMotion.current
@@ -228,12 +234,20 @@ private fun PortfolioPage(portfolio: Portfolio) {
                 }
             }
             ScrollProgressBar(scroll)
-            BackToTop(scroll)
+            // In the page's margin, clear of the sheet's edge when the margin is wide enough to hold them.
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(metrics.pagePadding + 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BackToTop(scroll)
+                if (portfolio.profile.resumeUrl != null) ResumeButton(onClick = { resumeOpen = true })
+            }
             if (!metrics.isCompact) CursorReadout(pointer, scroll)
           }
           ThemeMorphOverlay(morph)
           ShaderWarmUp()
         }
+        portfolio.profile.resumeUrl?.let { url -> if (resumeOpen) ResumeViewer(url, onClose = { resumeOpen = false }) }
     }
 }
 

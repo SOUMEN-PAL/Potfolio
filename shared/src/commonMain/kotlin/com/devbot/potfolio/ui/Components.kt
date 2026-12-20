@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -288,6 +290,49 @@ fun TextLink(
                 textDecoration = if (underline) TextDecoration.Underline else null,
             ),
         )
+    }
+}
+
+/**
+ * A button drawn like the title block's switches: an inked box on paper, turning redline on
+ * hover, like the links. [filled] inks the whole box, for the one action that matters most.
+ * [icon] is drawn rather than set, so no font has to have the glyph; it gets the colour to use.
+ */
+@Composable
+fun SheetButton(
+    text: String,
+    onClickLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+    icon: DrawScope.(Color) -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val ink = if (hovered) Drafting.Redline else Drafting.Ink
+    val content = if (filled) Drafting.Paper else ink
+    Row(
+        modifier
+            .heightIn(min = 44.dp)
+            .border(1.dp, ink)
+            .background(if (filled) ink else Drafting.Paper)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(source)
+            .clickable(
+                interactionSource = source,
+                indication = null,
+                enabled = enabled,
+                onClickLabel = onClickLabel,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Spacer(Modifier.size(width = 10.dp, height = 16.dp).drawBehind { icon(content) })
+        Label(text, color = content, softWrap = false)
     }
 }
 

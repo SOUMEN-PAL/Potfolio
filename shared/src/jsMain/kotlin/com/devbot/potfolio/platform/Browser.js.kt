@@ -88,3 +88,12 @@ internal actual fun playMangaEntrance(part: Int) {
   noise(t0 + 1.87, 0.45, 'lowpass', 4200, 380, 0.7, 0.45, 0.002);
 } catch (e) {} })(which)""")
 }
+
+internal actual fun downloadFile(url: String, fileName: String) {
+    val href = url
+    val name = fileName
+    js(
+        "(function (u, n) { var a = document.createElement('a'); a.href = u; a.download = n; " +
+            "document.body.appendChild(a); a.click(); a.remove(); })(href, name)",
+    )
+}

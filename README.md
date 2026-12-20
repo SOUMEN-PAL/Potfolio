@@ -57,6 +57,22 @@ out as `project_<name>_screen_light.webp` and `…_dark.webp`. When a creative c
 again with `python3 scripts/cut-glance-screens.py` (it needs Pillow); the script says which
 phone each screen comes from.
 
+## The résumé
+
+The **Résumé** button stays in the bottom-right corner of the window. It opens the résumé over the
+page, with a button that downloads it as a PDF. The source is [`resume/resume.tex`](./resume/resume.tex).
+After changing it, typeset it again and commit what the script writes:
+
+```bash
+scripts/build-resume.sh
+```
+
+That makes the PDF visitors download (`webApp/src/webMain/resources/Soumen-Pal-Resume.pdf`), and
+from that PDF the page images the viewer shows and the places of their links
+(`content/ResumePages.kt`). It needs macOS with `brew install tectonic webp`; building and
+deploying the site needs neither. Setting `resumeUrl` to `null` in `Portfolio.kt` takes the button
+off the page.
+
 ## Where things are
 
 | Path (under `shared/src/commonMain/kotlin/com/devbot/potfolio/`) | What it holds |
