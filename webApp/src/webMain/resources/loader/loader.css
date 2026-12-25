@@ -1,0 +1,288 @@
+/*
+ * The toys' loading screen. 1em is one unit of the baked parts, Pip is 1.2em across. Everything in the room hangs from one point, the
+ * middle of the phone's back where it lies on the floor.
+ */
+
+#pl-loader {
+    position: absolute;     /* not fixed: see html in styles.css */
+    inset: 0;
+    z-index: 11;
+    overflow: hidden;
+    direction: ltr;
+    forced-color-adjust: none;
+}
+
+/* The plain screen in index.html, which this one stands in for. start.js sets the class: without it that one is there after all. */
+.pl-has .loader { display: none; }
+
+/*
+ * The room has at least so many ems across and down. The phone lies in it as it was baked (scripts/loader/shots.js): turned by yaw,
+ * and seen from above, so that it looks `flat`. down and under: from a layer's middle to its shadow on the floor and on a layer.
+ */
+#pl-room {
+    --wide: 12.1;
+    --high: 7.8;
+    --x: 50%;
+    --y: 73%;
+    --yaw: -20deg;
+    --flat: .5592;
+    --down: .1741em;
+    --under: .5472em;
+    --side-x: -.0304em;
+    --side-y: .0836em;
+    --window: 100vh;
+    font-size: min(100vw / var(--wide), var(--window) / var(--high));
+}
+
+/* What the toolbars of a phone's browser leave. */
+@supports (height: 100dvh) {
+    #pl-room { --window: 100dvh; }
+}
+
+@media (orientation: portrait) {
+    #pl-room {
+        --wide: 6.9;
+        --high: 12.2;
+        --x: 50%;
+        --y: 64.5%;
+        --yaw: -56deg;
+        --flat: .6428;
+        --down: .1609em;
+        --under: .5056em;
+        --side-x: -.0593em;
+        --side-y: .04em;
+    }
+}
+
+/* Boxes without a size, each hung from its parent's corner, unless a rule or scene.js says otherwise. */
+:where(#pl-room, #pl-room *) { position: absolute; left: 0; top: 0; }
+#pl-room, .pl-ground, .pl-kick { inset: 0; }
+.pl-ground { background: #2347F5; }
+.pl-kick { transform-origin: 0 0; }
+#pl-world, #pl-pip { left: var(--x); top: var(--y); }
+
+/* ---- The pictures ---- */
+
+/* A piece of a sheet. Nothing of it shows before the whole sheet is here. */
+.pl-cut { opacity: 0; }
+.pl-parts .pl-cut { opacity: 1; }
+
+/* A layer, and what it looks like while its picture is on the way: its side is its own outline, seven times, each a little further down. */
+.pl-picture { opacity: 0; }
+.pl-here .pl-picture { opacity: 1; }
+#pl-lit { opacity: 0; }
+.pl-here .pl-plain { display: none; }
+.pl-plain {
+    --rim: #383A44;
+    --floor: #17181C;
+    --side: var(--floor);
+    left: -3.5em;
+    top: -1.65em;
+    width: 7em;
+    height: 3.3em;
+    box-sizing: border-box;
+    border: .17em solid var(--rim);
+    border-radius: .62em;
+    background: var(--floor);
+    box-shadow:
+        var(--side-x) var(--side-y) var(--side),
+        calc(var(--side-x) * 2) calc(var(--side-y) * 2) var(--side),
+        calc(var(--side-x) * 3) calc(var(--side-y) * 3) var(--side),
+        calc(var(--side-x) * 4) calc(var(--side-y) * 4) var(--side),
+        calc(var(--side-x) * 5) calc(var(--side-y) * 5) var(--side),
+        calc(var(--side-x) * 6) calc(var(--side-y) * 6) var(--side),
+        calc(var(--side-x) * 7) calc(var(--side-y) * 7) var(--side);
+    transform: translateY(calc(var(--down) * -1)) scaleY(var(--flat)) rotate(var(--yaw));
+}
+#pl-transport .pl-plain { --rim: #CFE6FB; --floor: #8FBDEB; }
+#pl-protocol .pl-plain { --rim: #F8F5F2; --floor: #2136B8; --side: #DDD6D2; }
+#pl-domain .pl-plain { --rim: #FCC552; --floor: #D99A1A; }
+#pl-state .pl-plain { --rim: #D6C6FB; --floor: #AD9BEA; }
+#pl-glass .pl-plain { --floor: #101116; }
+
+/* The shadow of a layer, on the floor and on the layer under it. */
+.pl-dim {
+    left: -3.01em;
+    top: -1.16em;
+    width: 6.02em;
+    height: 2.32em;
+    border-radius: .11em;
+    background: #0A12407A;
+    box-shadow: 0 0 .44em .44em #0A12407A;
+    transform: translate(.06em, var(--down)) scaleY(var(--flat)) rotate(var(--yaw));
+}
+.pl-layer .pl-dim { transform: translate(.06em, var(--under)) scaleY(var(--flat)) rotate(var(--yaw)) scale(.92); }
+#pl-back .pl-dim { display: none; }
+
+/* The light in the room when the screen comes on, the bell's ringing, and Pip's own shadow. */
+.pl-halo {
+    left: -7em;
+    top: -8.6em;
+    width: 14em;
+    height: 10em;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #BFE0FFCC, #BFE0FF55 45%, #BFE0FF00);
+}
+.pl-tick { top: -.05em; width: .4em; height: .1em; border-radius: .05em; background: #FFF; }
+.pl-shade {
+    left: -.62em;
+    top: -.2em;
+    width: 1.24em;
+    height: .5em;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #0A1240B0 30%, #0A124000);
+}
+
+/* ---- Pip ---- */
+
+#pl-sq { left: -.6em; top: -.6em; width: 1.2em; height: 1.2em; }
+#pl-feet, #pl-roll, #pl-look, .pl-ball, .pl-eyes { inset: 0; }
+.pl-ball {
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 36% 24%, #FF8A72, #FF6242 45%, #EC4A22 78%, #CC3B15);
+}
+#pl-feet i {
+    left: .16em;
+    top: 1.035em;
+    width: .38em;
+    height: .24em;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 24%, #3C3F46, #17181C 62%);
+}
+#pl-feet #pl-fr { left: .66em; }
+.pl-eyes i {
+    left: .3em;
+    top: .53em;
+    width: .165em;
+    height: .29em;
+    border-radius: 50%;
+    background: radial-gradient(circle at 64% 26%, #FFF 15%, #17181C 19%);
+}
+.pl-eyes i + i { left: .735em; }
+#pl-eyes { transform-origin: 50% 52%; }
+
+/* ---- The first frame ---- */
+
+/*
+ * Where the lap has everything when a visit begins, or the finished phone for those who asked for less motion, until lap.js takes over
+ * from there. scripts/loader/first-frame.mjs writes this.
+ */
+/* first frame */
+@media (prefers-reduced-motion: no-preference) {
+    #pl-high { transform: translate(.657em, .505em) matrix(.999, 0, 0, .999, 0, 0); }
+    #pl-low { transform: translate(.914em, .39em) matrix(.998, 0, 0, .998, 0, 0); opacity: .085; }
+    #pl-fl { transform: translate(0, .065em) matrix(.897, .441, -.441, .897, 0, 0); }
+    #pl-fr { transform: translate(0, .065em) matrix(.897, -.441, .441, .897, 0, 0); }
+    #pl-pip { transform: translate(0, .574em) matrix(.998, 0, 0, .998, 0, 0); }
+}
+@media (orientation: landscape) and (prefers-reduced-motion: no-preference) {
+    #pl-back { transform: translate(0, -.954em) matrix(.998, -.002, 0, 1, 0, 0); }
+    #pl-transport { transform: translate(-2.396em, 9.8em) matrix(.949, .589, -1.884, .949, 0, 0); }
+    #pl-protocol { transform: translate(7.189em, -.149em) matrix(-.17, .448, -1.432, -.17, 0, 0); }
+    #pl-domain { transform: translate(-7.788em, .685em) matrix(.129, -.688, 2.202, .129, 0, 0); }
+    #pl-state { transform: translate(5.392em, -5.071em) matrix(.479, .602, -1.925, .479, 0, 0); }
+    #pl-glass { transform: translate(-4.193em, -6.034em) matrix(-.092, -.489, 1.563, -.092, 0, 0); }
+    #pl-x { transform: translate(-.048em, 0); }
+    #pl-y { transform: translate(0, -3.727em); }
+    #pl-sq { transform: matrix(1.005, 0, 0, .996, 0, 0); }
+    #pl-roll { transform: matrix(.893, .449, -.449, .893, 0, 0); }
+    #pl-feet { transform: matrix(.893, .449, -.449, .893, 0, 0); }
+    #pl-look { transform: translate(-.013em, .099em); }
+}
+@media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+    #pl-back { transform: translate(0, -.838em) matrix(.998, -.002, 0, 1.002, 0, 0); }
+    #pl-transport { transform: translate(-2.396em, 9.509em) matrix(.949, .677, -1.639, .949, 0, 0); }
+    #pl-protocol { transform: translate(7.189em, -.413em) matrix(-.17, .515, -1.246, -.17, 0, 0); }
+    #pl-domain { transform: translate(-7.788em, .449em) matrix(.129, -.791, 1.916, .129, 0, 0); }
+    #pl-state { transform: translate(5.392em, -5.279em) matrix(.479, .692, -1.675, .479, 0, 0); }
+    #pl-glass { transform: translate(-4.193em, -6.215em) matrix(-.092, -.562, 1.36, -.092, 0, 0); }
+    #pl-x { transform: translate(-.242em, 0); }
+    #pl-y { transform: translate(0, -3.218em); }
+    #pl-sq { transform: matrix(1.004, 0, 0, .997, 0, 0); }
+    #pl-roll { transform: matrix(.893, -.449, .449, .893, 0, 0); }
+    #pl-feet { transform: matrix(.893, -.449, .449, .893, 0, 0); }
+    #pl-look { transform: translate(.019em, .099em); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #pl-high { transform: translate(1.069em, .193em) matrix(.89, 0, 0, .89, 0, 0); }
+    #pl-low { transform: translate(.002em, .3em) matrix(.89, 0, 0, .89, 0, 0); opacity: .997; }
+    #pl-sq { transform: matrix(1.015, 0, 0, .98, 0, 0); }
+    #pl-look { transform: translate(0, .02em); }
+    #pl-pip { transform: translate(0, .3em) matrix(.89, 0, 0, .89, 0, 0); }
+}
+@media (orientation: landscape) and (prefers-reduced-motion: reduce) {
+    #pl-back { transform: translate(.006em, .426em) matrix(.89, .011, 0, .883, 0, 0); }
+    #pl-transport { transform: translate(.013em, -.069em) matrix(.89, .023, 0, .875, 0, 0); }
+    #pl-protocol { transform: translate(.018em, -.586em) matrix(.89, .034, 0, .868, 0, 0); }
+    #pl-domain { transform: translate(.024em, -1.097em) matrix(.89, .046, 0, .86, 0, 0); }
+    #pl-state { transform: translate(.025em, -1.63em) matrix(.89, .059, 0, .852, 0, 0); }
+    #pl-glass { transform: translate(.028em, -2.175em) matrix(.89, .071, 0, .844, 0, 0); }
+    #pl-x { transform: translate(1.317em, 0); }
+    #pl-y { transform: translate(0, -3.027em); }
+}
+@media (orientation: portrait) and (prefers-reduced-motion: reduce) {
+    #pl-back { transform: translate(.004em, .414em) matrix(.89, -.005, 0, .901, 0, 0); }
+    #pl-transport { transform: translate(.007em, -.052em) matrix(.89, -.01, 0, .913, 0, 0); }
+    #pl-protocol { transform: translate(.01em, -.525em) matrix(.89, -.015, 0, .926, 0, 0); }
+    #pl-domain { transform: translate(.013em, -1.005em) matrix(.89, -.022, 0, .94, 0, 0); }
+    #pl-state { transform: translate(.016em, -1.491em) matrix(.89, -.028, 0, .956, 0, 0); }
+    #pl-glass { transform: translate(.016em, -2em) matrix(.89, -.036, 0, .972, 0, 0); }
+    #pl-x { transform: translate(-.596em, 0); }
+    #pl-y { transform: translate(0, -2.655em); }
+}
+/* end of the first frame */
+
+/* ---- Leaving ---- */
+
+/*
+ * He crouches, kicks the phone away and leaps at the camera, his colour fills the window, which makes it the page's own ground, he
+ * blinks, and with his eyes shut the page is there: a cut, not a fade. The flood and the big eyes are drawn at full size and start
+ * shrunk, so nothing is blown up.
+ */
+.pl-flood { left: -5em; top: -5em; width: 10em; height: 10em; border-radius: 50%; background: #FF5A36; }
+#pl-room .pl-big { inset: -.6em; font-size: 6em; }
+.pl-flood, .pl-big { opacity: 0; }
+
+.pl-leaving { pointer-events: none; }
+.pl-leaving #pl-leap { animation: pl-leap .54s linear both; }
+.pl-leaving .pl-flood { animation: pl-flood .54s linear both; }
+.pl-leaving .pl-big { animation: pl-blink .54s linear both; }
+.pl-leaving #pl-eyes { animation: pl-gone .178s linear both; }
+.pl-leaving :is(#pl-sq, .pl-ground) { animation: pl-gone .32s linear both; }
+.pl-leaving .pl-kick { animation: pl-kick .32s linear both; }
+
+@keyframes pl-kick {
+    32% { transform: translateY(.14em); animation-timing-function: ease-in; }
+    99% { transform: translate(-7em, 6em) rotate(-16deg); opacity: 1; }
+    to { transform: translate(-7em, 6em) rotate(-16deg); opacity: 0; }
+}
+/* --dx and --dy: from where he is to the middle of the window, from start.js. */
+@keyframes pl-leap {
+    16%, 21% { transform: translateY(.19em) scale(1.3, .66); animation-timing-function: ease-in; }
+    32% { transform: translate(calc(var(--dx, 0px) * .3), calc(var(--dy, 0px) * .3 - .4em)) scale(1.45, 1.9); }
+    42% { transform: translate(calc(var(--dx, 0px) * .7), calc(var(--dy, 0px) * .7 - .2em)) scale(3, 3.2); }
+    52%, to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(6); }
+}
+@keyframes pl-flood {
+    0%, 35% { transform: scale(.12); opacity: 0; }
+    42% { transform: scale(.12); opacity: 1; }
+    48% { transform: scale(.2); }
+    52% { transform: scale(.34); }
+    56%, 81.9% { transform: scale(.68); opacity: 1; }
+    82%, to { transform: scale(.68); opacity: 0; }
+}
+@keyframes pl-blink {
+    0%, 32.9% { transform: scale(.167); opacity: 0; }
+    33%, 67% { transform: scale(.167); opacity: 1; animation-timing-function: ease-in; }
+    77% { transform: scale(.19, .008); }
+    81.8% { transform: scale(.2, .008); opacity: 1; }
+    81.9%, to { transform: scale(.2, .008); opacity: 0; }
+}
+@keyframes pl-gone { 0%, 99% { opacity: 1; } to { opacity: 0; } }
+
+/* Pieces that took a while pop up. */
+@media (prefers-reduced-motion: no-preference) {
+    .pl-late .pl-cut { animation: pl-pop .45s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+}
+@keyframes pl-pop { from { transform: scale(0); } }

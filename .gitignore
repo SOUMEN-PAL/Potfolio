@@ -18,6 +18,6 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 
-# The manga fonts, full: 6 to 9 MB each. scripts/subset-fonts.py says where to get them.
+# Fonts of the old manga look, full: 6 to 9 MB each. It lives on in git only; scripts/subset-fonts.py at d5586cc says where to get them.
 fonts/ma_shan_zheng_regular.ttf
 fonts/shippori_mincho_*.ttf

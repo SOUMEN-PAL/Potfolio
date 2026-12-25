@@ -28,8 +28,8 @@ fi
 
 echo "Building $commit…"
 git -C "$repo" worktree add --quiet --detach "$work/src" HEAD
-# Inter Tight ships with only the characters scripts/subset-fonts.py keeps; text outside them
-# would draw as blank boxes, so refuse to deploy it.
+# The fonts ship with only the characters scripts/subset-fonts.py keeps; text outside them would
+# draw as blank boxes, so refuse to deploy it.
 (cd "$work/src" && python3 scripts/subset-fonts.py --check)
 (cd "$work/src" && ./gradlew --quiet :webApp:composeCompatibilityBrowserDistribution)
 dist="$work/src/webApp/build/dist/composeWebCompatibility/productionExecutable"

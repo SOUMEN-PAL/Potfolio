@@ -4,8 +4,8 @@ package com.devbot.potfolio.content
  * The portfolio as plain HTML, for everything that can't read the canvas Compose draws on:
  * search engines, link previews, and browsers without JavaScript. The production build writes
  * both of these into index.html (see seo/build.gradle.kts); the dev server shows the page without
- * them. Same words in the same order as the page, so nothing here should be written by hand:
- * change Portfolio.kt and this follows.
+ * them. It has chapters of its own, but the facts are the page's, so nothing here should be
+ * written by hand: change Portfolio.kt and this follows.
  */
 
 /** The page as semantic HTML: an `<h1>`, a section per chapter and every link as a real `<a href>`. */
@@ -104,7 +104,7 @@ private fun Html.prologue(profile: Profile, principles: List<Principle>) =
         }
     }
 
-/** The chapters in page order, like the page's own index (Fig. 0). */
+/** Links to the chapters, in page order. */
 private fun Html.nav(p: Portfolio) = block("<nav aria-label=\"Chapters\">", "</nav>") {
     list("ol", p.chapters.map { it.section } + PageSection.Practice) { section ->
         "<a href=\"#${section.anchor}\">${esc(section.title)}</a>"

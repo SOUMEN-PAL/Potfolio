@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="plain">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,10 +17,59 @@
     <link rel="icon" href="favicon.ico" sizes="32x32">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <meta name="theme-color" content="#F4F6F8">
-    <!-- Light unless the visitor picked dark: paint the loading sheet (and the browser's toolbar) in
-         their choice before anything else loads. The system's dark setting doesn't count. -->
-    <script>try { var t = localStorage.getItem('theme'); if (t) { document.documentElement.setAttribute('data-theme', t); if (t === 'dark') document.querySelector('meta[name=theme-color]').setAttribute('content', '#1E1F21'); } } catch (e) {}</script>
+    <meta name="theme-color" content="#FF5A36">
+    <!-- Before anything else loads: this page has JavaScript, so it isn't the plain one (see styles.css), and the
+         browser asks for what it needs first. -->
+    <script>
+        document.documentElement.classList.remove('plain');
+        (function () {
+            function fetchAhead(rel, href, as, priority) {
+                var link = document.createElement('link');
+                link.rel = rel;
+                link.href = href;
+                if (as) link.as = as;
+                if (as === 'fetch') link.crossOrigin = 'anonymous';
+                if (as === 'image') link.fetchPriority = 'high';
+                if (priority) link.fetchPriority = priority;
+                document.head.appendChild(link);
+            }
+            // The loading screen. Its first part is written into the page, because the browser waits with its first
+            // paint for what the page itself holds, and not for what a script adds: the ground and Pip are in that
+            // paint. Written from here, it is asked for ahead of all that follows. The rest runs after that paint, and
+            // is fetched now, with the pictures for this shape of screen (loader/scene.js asks for them by the same
+            // names).
+            document.write('<link rel="stylesheet" href="loader/loader.css"><script src="loader/start.js"><\/script>');
+            fetchAhead('modulepreload', 'loader/lap.js');
+            var shape = matchMedia('(orientation: portrait)').matches ? 'tall' : 'wide';
+            var still = matchMedia('(prefers-reduced-motion: reduce)').matches;  // shows the finished phone at once
+            ['back', 'transport', 'parts', 'shades'].concat(still ? ['glass', 'lit'] : []).forEach(function (picture) {
+                fetchAhead('preload', 'loader/' + shape + '-' + picture + '.webp', 'image');
+            });
+            // The page can't draw until its fonts are in, and the app only asks for them once its
+            // .wasm has downloaded and started. Fetching them now, alongside the .wasm, takes them
+            // off that path; Compose's own fetch of the same URLs then gets these responses. Keep in
+            // step with FontsReady.web.kt.
+            ['special_gothic', 'special_gothic_expanded_one'].forEach(function (font) {
+                fetchAhead('preload', 'composeResources/potfolio.shared.generated.resources/font/' + font + '.ttf', 'fetch');
+            });
+            // Nor does anything ask for the app's script and its two .wasm files, most of the download, before webApp.js
+            // runs. The build writes their names in here (webApp/build.gradle.kts); the dev server has none. A browser that
+            // can't run them gets the app as JavaScript instead, by this same test in webApp.js.
+            var app = [];
+            if (window.WebAssembly && WebAssembly.validate && WebAssembly.validate(new Uint8Array([
+                0, 97, 115, 109, 1, 0, 0, 0, 1, 8, 2, 95, 1, 120, 0, 96, 0, 0, 3, 3, 2, 1, 1,
+                10, 14, 2, 6, 0, 6, 64, 25, 11, 11, 5, 0, 208, 112, 26, 11
+            ]))) app.forEach(function (file) {
+                fetchAhead('preload', file, /\.wasm$/.test(file) ? 'fetch' : 'script');
+            });
+            // The 3D: three.js, the engine and the opening's scene, which stage/host.js asks for when the page is
+            // there. They let everything above go first.
+            ['three/three.core.min', 'three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader',
+                'three/BufferGeometryUtils', 'state', 'kit', 'engine', 'scenes/top'].forEach(function (script) {
+                fetchAhead('modulepreload', 'stage/' + script + '.js', null, 'low');
+            });
+        })();
+    </script>
     <meta property="og:type" content="website">
     <meta property="og:title" content="Soumen Pal — Mobile engineer">
     <meta property="og:description" content="I build the layers apps stand on: Beacon SDK, a BLE stack for EV chargers, shipped apps and side projects.">
@@ -30,48 +79,35 @@
     <meta property="og:image" content="https://sudo-apt-install-brain.dev/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="The portfolio's title block and its headline: I build the layers apps stand on.">
+    <meta property="og:image:alt" content="The headline, I build the layers apps stand on, beside a toy phone that comes apart into five layers.">
     <meta name="twitter:card" content="summary_large_image">
     <!-- The one address search engines should list, whichever host (www. or not) they found. -->
     <link rel="canonical" href="https://sudo-apt-install-brain.dev/">
     <!-- seo:structured-data -->
     <link type="text/css" rel="stylesheet" href="styles.css">
     <link rel="preload" href="webApp.js" as="script">
-    <!-- The page can't draw until its fonts are in, and the app only asks for them once its .wasm
-         has downloaded and started. Fetching them now, alongside the .wasm, takes them off that
-         path; Compose's own fetch of the same URLs then gets these responses. Keep in step with
-         theme/Theme.kt. -->
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_regular.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_medium.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_bold.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/inter_tight_extrabold.ttf" as="fetch" crossorigin>
-    <link rel="preload" href="composeResources/potfolio.shared.generated.resources/font/ibm_plex_mono_regular.ttf" as="fetch" crossorigin>
+    <link rel="preload" href="stage/host.js" as="script">
 </head>
 <body>
+    <!-- The 3D lives here, under the page, which cuts windows onto it. stage/host.js fills it. -->
+    <div id="stage" aria-hidden="true"></div>
     <!-- Compose draws the page into this element. -->
     <div id="app"></div>
     <!--
-      Loading screen: a small drawing sheet that draws itself while the app downloads and starts.
-      It sits above the Compose canvas until the app calls hideHtmlLoader() once its fonts are
-      ready, then fades out and is removed.
+      The loading screen that the app knows: it sits above the Compose canvas until the page calls
+      hideHtmlLoader(), then fades out and is removed. loader/start.js covers it with the one that
+      visitors see; if that can't be had, this one is a key on the opening's ground.
     -->
     <div id="loader" class="loader" role="status" aria-label="Loading the portfolio">
-        <div id="sheet" class="sheet" aria-hidden="true"></div>
-        <p>Drawing the sheet…</p>
+        <p>Loading…</p>
     </div>
+    <script>
+        // A promise for when it moves, or never will.
+        var toysLoader = window.showToysLoader && showToysLoader(document.getElementById('loader'));
+    </script>
     <noscript>
-        <!-- Nothing draws without JavaScript, so show the plain page in place of the loading sheet. -->
-        <style>
-            #app, .loader { display: none; }
-            html, body { height: auto; overflow: auto; }
-            .no-js, .static-copy {
-                position: static; width: auto; height: auto; max-width: 44rem; margin: 0 auto;
-                padding: 32px 20px 0; overflow: visible; clip-path: none; white-space: normal;
-                font: 16px/1.55 system-ui, sans-serif;
-            }
-            .no-js { color: #3D5A78; }
-            .no-js a, .static-copy a { color: #C4410F; }
-        </style>
+        <!-- Nothing draws without JavaScript, so there is nothing to wait for: the plain page shows. -->
+        <style>.loader { display: none; }</style>
         <p class="no-js">This portfolio is a Compose Multiplatform app and needs JavaScript to draw.
            Its text is below; or email <a href="mailto:soumenpal3241@gmail.com">soumenpal3241@gmail.com</a>,
            or find me on <a href="https://github.com/SOUMEN-PAL">GitHub</a> and
@@ -83,104 +119,74 @@
     -->
     <!-- seo:content -->
     <script>
-        // The sheet is drawn from thin HTML strokes that scale into place. Only transform and
-        // opacity animate, so the browser runs the drawing on its compositor thread and it stays
-        // smooth while the app's script and Wasm start up on the main thread. (Animating SVG
-        // stroke-dashoffset, as before, stalls every time the main thread is busy.)
         (function () {
-            var W = 240, H = 170;                     // drawing units, like an SVG viewBox
-            var CYCLE = 3200, DRAWN = 0.4, FADE = 0.85;  // ms per loop; fraction drawn by, fade from
-            var EASE = 'cubic-bezier(.45,.05,.35,1)';
-            var sheet = document.getElementById('sheet');
-            var still = !sheet.animate ||
-                (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            // The headline is HTML, under the 3D, in a face of its own that the browser fetches when it is first
+            // used. Asked for here it is there by then, and the headline never shows in another one.
+            if (document.fonts) document.fonts.load('40px "Special Gothic Expanded One"').catch(function () {});
 
-            function pct(v, of) { return (v / of * 100) + '%'; }
-            function rect(x, y, w, h) { return [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]]; }
-            function loop(el, frames, delay) {
-                if (!still) el.animate(frames, { duration: CYCLE, delay: delay, iterations: Infinity, fill: 'backwards' });
-            }
-            function hold(transform) {
-                return [{ transform: transform, opacity: 1, offset: FADE }, { transform: transform, opacity: 0, offset: 1 }];
-            }
-
-            // One stroke from (x1, y1) to (x2, y2): a bar pivoted on its start point that grows
-            // along its length between [from] and [to] of the loop. Square caps, like the SVG had.
-            function stroke(seg, width, red, delay, from, to) {
-                var dx = seg[2] - seg[0], dy = seg[3] - seg[1];
-                var rot = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI) + 'deg)';
-                var el = document.createElement('i');
-                if (red) el.className = 'red';
-                el.style.cssText =
-                    'left:calc(' + pct(seg[0], W) + ' - ' + width / 2 + 'px);' +
-                    'top:calc(' + pct(seg[1], H) + ' - ' + width / 2 + 'px);' +
-                    'width:calc(' + pct(Math.sqrt(dx * dx + dy * dy), W) + ' + ' + width + 'px);' +
-                    'height:' + width + 'px;transform-origin:' + width / 2 + 'px 50%;transform:' + rot;
-                sheet.appendChild(el);
-                loop(el, [
-                    { transform: rot + ' scaleX(0)', opacity: 1, offset: 0 },
-                    { transform: rot + ' scaleX(0)', opacity: 1, offset: from, easing: EASE },
-                    { transform: rot + ' scaleX(1)', opacity: 1, offset: to },
-                ].concat(hold(rot + ' scaleX(1)')), delay);
-            }
-
-            // A shape's segments are drawn one after another, the pen's time shared by length.
-            function shape(segments, width, red, delay) {
-                var total = 0, done = 0;
-                segments.forEach(function (g) { total += Math.sqrt(Math.pow(g[2] - g[0], 2) + Math.pow(g[3] - g[1], 2)); });
-                segments.forEach(function (g) {
-                    var len = Math.sqrt(Math.pow(g[2] - g[0], 2) + Math.pow(g[3] - g[1], 2));
-                    stroke(g, width, red, delay, DRAWN * done / total, DRAWN * (done + len) / total);
-                    done += len;
-                });
-            }
-
-            // [start delay ms, stroke width px, redline?, shapes drawn side by side]
-            [
-                [0, 1.5, false, [rect(4, 4, 232, 162)]],                                     // sheet
-                [150, 1, false, [[[4, 142, 236, 142]], [[160, 142, 160, 166]]]],             // title block
-                [300, 1, true, [[[24, 22, 216, 22]],                                         // dimension line
-                    [[24, 18, 24, 26], [216, 18, 216, 26], [24, 22, 30, 19], [24, 22, 30, 25], [216, 22, 210, 19], [216, 22, 210, 25]]]],
-                [450, 1.5, false, [rect(24, 36, 56, 20), rect(92, 36, 56, 20), rect(160, 36, 56, 20)]],  // apps
-                [600, 1, false, [[[52, 56, 52, 68], [120, 56, 120, 68], [188, 56, 188, 68]]]],
-                [700, 2.2, true, [rect(24, 68, 124, 22)]],                                   // Beacon SDK
-                [950, 1, false, [[[52, 90, 52, 102], [120, 90, 120, 102], [188, 90, 188, 102]]]],
-                [1050, 1.5, false, [rect(24, 102, 56, 20), rect(92, 102, 56, 20), rect(160, 102, 56, 20)]],  // platforms
-            ].forEach(function (group) {
-                group[3].forEach(function (segments) { shape(segments, group[1], group[2], group[0]); });
+            // To print the page, the browser lays it out as wide as the paper, and Compose makes its canvas that size. Nobody
+            // tells it that the window has its own again. It listens for this one, and measures anew.
+            addEventListener('afterprint', function () {
+                if (window.visualViewport) visualViewport.dispatchEvent(new Event('resize'));
             });
 
-            // Beacon's callout ring pops in; the planned SDK's dashed box fades in.
-            var ring = document.createElement('i');
-            ring.className = 'ring';
-            ring.style.cssText = 'left:' + pct(130, W) + ';top:' + pct(73, H) + ';width:' + pct(12, W);
-            sheet.appendChild(ring);
-            loop(ring, [
-                { transform: 'scale(0)', opacity: 1, offset: 0 },
-                { transform: 'scale(1)', opacity: 1, offset: 0.25, easing: 'cubic-bezier(.3,1.5,.5,1)' },
-            ].concat(hold('scale(1)')), 850);
-            var planned = document.createElement('i');
-            planned.className = 'dash';
-            planned.style.cssText = 'left:' + pct(160, W) + ';top:' + pct(68, H) + ';width:' + pct(56, W) + ';height:' + pct(22, H);
-            sheet.appendChild(planned);
-            loop(planned, [
-                { transform: 'none', opacity: 0, offset: 0 },
-                { transform: 'none', opacity: 0, offset: 0.2 },
-                { transform: 'none', opacity: 1, offset: 0.4 },
-            ].concat(hold('none')), 850);
+            // Compose draws with WebGL. Where a browser has none, it only says so, behind the loader.
+            function canDraw() {
+                var gl = document.createElement('canvas').getContext('webgl2');
+                var lose = gl && gl.getExtension('WEBGL_lose_context');
+                if (lose) lose.loseContext();  // a page may only have so many
+                return !!gl;
+            }
+            // The page as plain HTML instead, which production builds carry, and the loader goes as it does for the app.
+            function showPlainPage() {
+                var loader = document.getElementById('loader');
+                if (!loader || !document.getElementById('content')) return;
+                if (window.toyStage) toyStage.close();  // it may have begun to build the opening
+                document.documentElement.classList.add('plain');
+                loader.classList.add('done');
+                setTimeout(function () { loader.remove(); }, 600);
+            }
 
             // Start the app once the loader has had a frame to get going: its animations then run
             // on the compositor, and the app's start-up work can't hold up the loader's first frame.
             var started = false;
             function startApp() {
                 if (started) return;
+                if (document.readyState === 'loading') return document.addEventListener('DOMContentLoaded', startApp);
                 started = true;
-                var app = document.createElement('script');
-                app.src = 'webApp.js';
-                document.body.appendChild(app);
+                if (!canDraw()) return showPlainPage();
+                // Nor can it without its script and its two .wasm files. When one of them doesn't arrive, or not
+                // whole, #app stays empty for good. Only their own failures count: an extension's, or a blocked
+                // script's, would take away a page that is on its way.
+                function lost() { if (!document.getElementById('app').hasChildNodes()) showPlainPage(); }
+                addEventListener('unhandledrejection', function (e) {  // all that Skia's .wasm says; for the app's own see below
+                    if (window.WebAssembly && e.reason instanceof WebAssembly.RuntimeError) lost();
+                });
+                function watch(script) {
+                    script.onerror = lost;
+                    script.onload = function () {
+                        // In the compatibility build webApp.js only picks the app this browser can run, and adds its script.
+                        var app = document.querySelector('script[src^="origin"]');
+                        if (app && app !== script) return watch(app);
+                        // The promise of the app's .wasm. A browser too old for the script stops halfway and has none.
+                        if (!window.webApp) return lost();
+                        Promise.resolve(window.webApp).catch(function (e) { lost(); throw e; });
+                    };
+                }
+                // The 3D's host first, so it is there to hear whatever the app says.
+                ['stage/host.js', 'webApp.js'].forEach(function (src) {
+                    var script = document.createElement('script');
+                    script.src = src;
+                    script.async = false;  // they run in this order
+                    if (src === 'webApp.js') watch(script);
+                    document.body.appendChild(script);
+                });
             }
-            requestAnimationFrame(function () { requestAnimationFrame(startApp); });
-            setTimeout(startApp, 100);  // background tabs get no animation frames
+            function startSoon() { requestAnimationFrame(function () { requestAnimationFrame(startApp); }); }
+            // The loading screen has its whole lap to work out first. It is there long before webApp.js is, so
+            // waiting for it costs nothing; but not for ever.
+            if (toysLoader) toysLoader.then(startSoon); else startSoon();
+            setTimeout(startApp, toysLoader && !document.hidden ? 1500 : 100);  // background tabs get no animation frames
         })();
     </script>
 </body>
