@@ -14,7 +14,7 @@
     const root = document.getElementById('stage');
     // By name: { name, ground, window, words, panels, values, hear, last, box }. The engine reads the ground, the window and the values.
     const scenes = new Map();
-    const files = ['kit', 'state', 'three/three.module.min', 'three/three.core.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils'];
+    const files = ['kit', 'state', 'three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils'];
     const base = document.currentScript.src;
     // Ad blockers stop any file whose name says beacon.
     const named = { beacon: 'lighthouse' };

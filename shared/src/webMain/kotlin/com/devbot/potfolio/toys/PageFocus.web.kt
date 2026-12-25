@@ -18,6 +18,7 @@ private fun focusPageJs(): Unit = js(
 // The elements Compose makes for screen readers are in that shadow root too, and a test tag is their id. What an
 // element owns by aria-owns comes after its other children. Compose gives no heading a level, and a browser then takes
 // all of them for the second. The page's first is its main one, so it is told so here, where the elements are at hand.
+// ScreenReader.web.kt gives every heading its level. Where it can't, the page still has this one.
 private fun readLastJs(parent: String, last: String): Boolean = js(
     """{
     const root = [...document.querySelectorAll('#app, #app *')].map((e) => e.shadowRoot).find(Boolean);

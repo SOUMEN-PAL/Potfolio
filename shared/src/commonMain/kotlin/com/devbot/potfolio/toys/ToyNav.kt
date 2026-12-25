@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -190,6 +191,9 @@ private fun PipKey(quirks: Quirks, colors: NavColors, modifier: Modifier) {
     }
 }
 
+/** What screen readers know as the page's navigation, see [ForScreenReaders]. */
+internal const val LinksTag = "toy-links"
+
 /** Every chapter's link in one bar, the current one marked. */
 @Composable
 private fun Links(page: ToyPageState, colors: NavColors) {
@@ -198,6 +202,7 @@ private fun Links(page: ToyPageState, colors: NavColors) {
     Row(
         Modifier
             .fillMaxHeight()
+            .testTag(LinksTag)
             .semantics {
                 contentDescription = ToyCopy.Chapters
                 isTraversalGroup = true

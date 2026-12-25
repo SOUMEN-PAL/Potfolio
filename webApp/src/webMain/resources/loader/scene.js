@@ -12,7 +12,7 @@ const add = (parent, id, cls = 'part', tag = 'div') => {
 };
 const box = (e, ...sides) => { ['left', 'top', 'width', 'height'].forEach((side, i) => { e.style[side] = ems(sides[i]); }); return e; };
 
-const UNIT = 25;            // the table's numbers are in 25ths of an em
+export const UNIT = 25;     // the table's numbers are in 25ths of an em
 const LATE = 250;           // ms after which the pieces pop up, instead of just being there
 
 /**
@@ -43,13 +43,23 @@ let built = 0;
 export function build(shape, view, pieces) {
     const room = el('room'), floor = el('floor'), stack = el('stack'), front = el('front'), middle = middleOf(pieces);
     const mine = ++built, from = performance.now();
+    // start.js has the phone's back there from the first frame on. If its picture has come, it stays: another one in its place would be
+    // painted anew, and count as a later first picture.
+    const early = el('first'), kept = early?.src.endsWith(`/${shape}-back.webp`) && early.complete && early.naturalWidth ? early.parentNode : null;
     room.classList.remove('pl-parts', 'pl-late');
-    for (const e of [floor, stack, front]) e.textContent = '';
+    for (const e of [floor, front]) e.textContent = '';
+    for (const e of [...stack.children]) if (e !== kept) e.remove();
 
-    /** Asks for a picture, and does something once it can be shown whole. One that can't be had goes, or a browser would draw its frame. */
+    /**
+     * Asks for a picture, and does something once it can be shown whole. One that can't be had goes, or a browser would draw its frame.
+     * All wait for the first, the phone's back, which Pip falls towards: the room fills at once, and not the small things before it.
+     */
+    let first = kept && Promise.resolve();
     const ask = (name, img, then) => {
         img.src = `loader/${shape}-${name}.webp`;
-        img.decode().then(() => { if (mine === built) then(); }, () => img.remove());
+        const here = img.decode().then(() => true, () => { img.remove(); return false; });
+        first ??= here;
+        Promise.all([here, first]).then(([ok]) => { if (ok && mine === built) then(); });
     };
     /**
      * A piece of a sheet. The outer element moves, about a hinge; the picture in it pops up if it comes late. Of a strip of views the
@@ -82,13 +92,13 @@ export function build(shape, view, pieces) {
 
     /* The pile. */
     LAYERS.forEach((name, k) => {
-        const layer = add(stack, name, 'layer');
+        const there = !k && kept, layer = there || add(stack, name, 'layer');
         if (k) view.loose.springs.forEach(([spring, dx, dy], i) => (
             cut(layer, spring, `spring-${k}-${i}`, middle(spring, .18), dx / 100, dy / 100)
         ));
         if (k) add(layer, '', 'dim');       // its shadow on the next; as an element of its own it would cost a texture more
-        add(layer, '', 'plain');
-        for (const picture of k < 5 ? [name] : [name, 'lit']) {
+        if (there) { box(early, ...view.at.back.map((v) => v / UNIT)); layer.classList.add('pl-here'); } else add(layer, '', 'plain');
+        for (const picture of there ? [] : k < 5 ? [name] : [name, 'lit']) {
             const img = box(add(layer, picture === 'lit' && picture, 'picture', 'img'), ...(view.at[picture] ?? view.at.back).map((v) => v / UNIT));
             img.alt = ''; ask(picture, img, () => { if (picture === name) layer.classList.add('pl-here'); });
         }

@@ -15,8 +15,11 @@
         document.querySelector('meta[name=theme-color]').content = color || getComputedStyle(document.documentElement).backgroundColor;
     }
 
-    // The phone's back is the black slab here, the parts of the last burst are still flying, and Pip falls: loader.css has their places.
-    const slab = (id) => `<div class="pl-layer" id="pl-${id}"><i class="pl-dim"></i><i class="pl-plain"></i></div>`;
+    // The phone's back is the black slab here until its picture has come, the parts of the last burst are still flying, and Pip falls:
+    // loader.css has their places. The picture doesn't wait for the lap to be worked out, and scene.js keeps it.
+    const shape = matchMedia('(orientation: portrait)').matches ? 'tall' : 'wide';
+    const back = `<img class="pl-picture" id="pl-first" alt="" decoding="sync" fetchpriority="high" src="loader/${shape}-back.webp" onload="this.parentNode.classList.add('pl-here')">`;
+    const slab = (id) => `<div class="pl-layer" id="pl-${id}"><i class="pl-dim"></i><i class="pl-plain"></i>${id === 'back' ? back : ''}</div>`;
     const FIRST_FRAME = `
         <div id="pl-room" aria-hidden="true">
             <i class="pl-ground"></i>
@@ -66,7 +69,7 @@
         return Promise.all([import('./lap.js'), painted]).then(([it]) => {
             if (leaving) return;
             lap = it;
-            lap.play(el('room'));
+            return lap.play(el('room'));
         }).catch((e) => {
             console.warn('No lap:', e);
             screen.innerHTML = FIRST_FRAME;     // then he waits where he is

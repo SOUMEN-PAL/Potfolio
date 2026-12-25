@@ -180,7 +180,7 @@ internal fun ModulesField(
                             arrow
                         }
                         .focusRequester(focus)
-                        .press(source, { picking.toggle(end) }, role = Role.DropdownList)
+                        .press(source, { picking.toggle(end) }, role = Role.Button)
                         .focusRing(source, corner = 14.dp)
                         .modulesPart(Color.White, 14.dp, light = Toy.Ink.copy(alpha = 0.14f), top = 2.dp)
                         .height(50.dp)

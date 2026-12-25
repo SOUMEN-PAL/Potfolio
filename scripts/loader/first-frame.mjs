@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes the first frame of the toys' loading screen into loader.css: where everything is at START (loader/story.js), or at STILL for
-// those who asked for less motion, so that the page can show it before any script has worked out the lap. Run it again when the story, the physics or the pictures change.
+// those who asked for less motion, so that the page can show it before any script has worked out the lap. And where the picture of the
+// phone's back hangs, from loader/pieces.js. Run it again when the story, the physics or the pictures change.
 // Needs Node 22+ and Google Chrome (set CHROME to use another build).
 //
 // usage: node scripts/loader/first-frame.mjs [--check] url
@@ -13,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const loader = join(dirname(fileURLToPath(import.meta.url)), '../../webApp/src/webMain/resources/loader');
-const { START, STILL, LAYERS } = await import(join(loader, 'story.js'));
+const [{ START, STILL, LAYERS }, { UNIT }, { default: views }] = await Promise.all(['story.js', 'scene.js', 'pieces.js'].map((file) => import(join(loader, file))));
 const css = join(loader, 'loader.css'), check = process.argv.includes('--check'), url = process.argv.slice(2).find((a) => a !== '--check');
 if (!url) { console.error('usage: node scripts/loader/first-frame.mjs [--check] url'); process.exit(1); }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,7 +34,10 @@ try {
     await send('Network.enable');
     await send('Network.setBlockedURLs', { urls: ['*.wasm', '*.webp'] });   // the app never comes, so the loader stays
 
-    const lines = [];
+    const lines = Object.entries(views).map(([shape, { at }]) => {
+        const [left, top, width, height] = at.back.map((v) => String(+(v / UNIT).toFixed(4)).replace(/^(-?)0\./, '$1.') + 'em');
+        return `#pl-first[src*=${shape}] { left: ${left}; top: ${top}; width: ${width}; height: ${height}; }`;
+    });
     for (const [second, motion] of [[START, 'no-preference'], [STILL, 'reduce']]) {
         const wide = await frame(send, 1440, 900, second), tall = await frame(send, 390, 844, second);
         const same = Object.keys(wide).filter((id) => wide[id] === tall[id]);

@@ -289,7 +289,10 @@ private fun Paper(shelf: ShelfState, sizes: ReceiptSizes, onPick: (Int) -> Unit)
             }
             .padding(start = sides, end = sides, top = 36.dp, bottom = 46.dp),
     ) {
-        shelf.items.forEachIndexed { i, item -> ReceiptRow(item, on = i == shelf.front, sizes) { onPick(i) } }
+        // The eleven are one choice, so they need a name together.
+        Column(Modifier.semantics { contentDescription = ShelfCopy.ReceiptTitle }) {
+            shelf.items.forEachIndexed { i, item -> ReceiptRow(item, on = i == shelf.front, sizes) { onPick(i) } }
+        }
         Sum(shelf)
         Bars()
         val foot = LocalToyType.current.body.copy(color = Toy.Ink, fontWeight = FontWeight.SemiBold)
@@ -355,7 +358,7 @@ private fun ReceiptRow(item: ShelfItem, on: Boolean, sizes: ReceiptSizes, onPick
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .press(source, onPick)
+                .press(source, onPick, role = Role.RadioButton)
                 .picked(on)
                 .padding(vertical = 8.dp)
                 .focusRing(source, corner = 10.dp, color = Toy.Ink),

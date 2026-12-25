@@ -272,7 +272,8 @@ def main():
         tables.append(table_of(name, view, places, [["parts", parts.width, parts_table], ["shades", shades.width, shades_table]]))
         print(f"{name}: {total} bytes")
     with open(os.path.join(OUT, "pieces.js"), "w") as file:
-        file.write("/* Written by scripts/loader/pack.py: where every piece hangs from its origin, and how large it is, in 25ths of an em. scene.js reads it. */\n"
+        file.write("/* Written by scripts/loader/pack.py: where every piece hangs from its origin, and how large it is, in 25ths of an em. scene.js reads it.\n"
+                   "   loader.css repeats the place of the phone's back: after a change, scripts/loader/first-frame.mjs writes it there. */\n"
                    "export default {\n" + "\n".join(tables) + "\n};\n")
 
 

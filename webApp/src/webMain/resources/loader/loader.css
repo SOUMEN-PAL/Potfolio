@@ -70,7 +70,8 @@
 /* A layer, and what it looks like while its picture is on the way: its side is its own outline, seven times, each a little further down. */
 .pl-picture { opacity: 0; }
 .pl-here .pl-picture { opacity: 1; }
-#pl-lit { opacity: 0; }
+#pl-lit { opacity: 0; visibility: hidden; }     /* its opacity is played, so that can't hide it until the glass is there */
+.pl-here > #pl-lit { visibility: visible; }
 .pl-here .pl-plain { display: none; }
 .pl-plain {
     --rim: #383A44;
@@ -166,9 +167,12 @@
 
 /*
  * Where the lap has everything when a visit begins, or the finished phone for those who asked for less motion, until lap.js takes over
- * from there. scripts/loader/first-frame.mjs writes this.
+ * from there. The picture of the phone's back is there before lap.js, so its place is here too, for either shape: it follows the picture
+ * and not the window, which may be turned meanwhile. scripts/loader/first-frame.mjs writes all of this, that place from pieces.js.
  */
 /* first frame */
+#pl-first[src*=wide] { left: -3.72em; top: -1.56em; width: 7.44em; height: 3.24em; }
+#pl-first[src*=tall] { left: -3.24em; top: -2.32em; width: 6.24em; height: 4.96em; }
 @media (prefers-reduced-motion: no-preference) {
     #pl-high { transform: translate(.657em, .505em) matrix(.999, 0, 0, .999, 0, 0); }
     #pl-low { transform: translate(.914em, .39em) matrix(.998, 0, 0, .998, 0, 0); opacity: .085; }
