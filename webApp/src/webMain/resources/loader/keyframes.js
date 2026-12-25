@@ -15,7 +15,8 @@ export const last = (list) => list[list.length - 1];
 export const lastIndex = (list, test) => { let i = list.length; while (i-- && !test(list[i], i)); return i; };
 /** Runs through the points [time, value], eased from each to the next, or with `clamp` in straight lines. */
 export function curve(points, t, how = ease) {
-    const i = lastIndex(points, ([s]) => s <= t), a = points[Math.max(0, i)], b = points[i + 1] ?? a;
+    let i = points.length - 1; while (i >= 0 && !(points[i][0] <= t)) i--;     // plain, since it runs 7000 times
+    const a = points[i < 0 ? 0 : i], b = i + 1 < points.length ? points[i + 1] : a;
     return mix(a[1], b[1], how((t - a[0]) / (b[0] - a[0])) || 0);
 }
 /** What is left of a knock after d seconds: it swings, and dies away. */
@@ -44,17 +45,26 @@ export const finished = () => Object.entries(tracks).map(([id, keys]) => {
     return [id, frames];
 });
 
-/** Which samples to keep so that straight lines between them stay within a hair (in ems) of all others. null is off the screen. */
+/**
+ * Which samples to keep so that straight lines between them stay within a hair (in ems) of all others. null is off the screen.
+ * A line that starts at sample i passes a later one within a hair if its slope lies between two others. Each number has the least and the
+ * most that all samples since i allow, so a new one is only held against those two and not against every sample before it.
+ */
 export function thin(samples, weights) {
-    const keep = [0];
-    const strays = (i, j, m) => samples[m].some((v, n) => (
-        Math.abs(mix(samples[i][n], samples[j][n], (m - i) / (j - i)) - v) * weights[n] > .01
-    ));
+    const keep = [0], n = weights.length, hair = weights.map((w) => .01 / w), least = new Float64Array(n), most = new Float64Array(n);
+    const afresh = () => { least.fill(-Infinity); most.fill(Infinity); };
+    afresh();
     for (let i = 0, j = 1; j < samples.length; j++) {
-        const edge = !samples[j] !== !samples[j - 1]; let bent = edge;
-        if (samples[j] && !edge) for (let m = i + 1; m < j && !bent; m++) bent = strays(i, j, m);
-        if (bent) { keep.push(j - 1); i = j - 1; }
+        const now = samples[j], edge = !now !== !samples[j - 1]; let from = samples[i], bent = edge;
+        if (now && !edge) for (let k = 0; k < n && !bent; k++) {
+            const slope = (now[k] - from[k]) / (j - i); bent = slope < least[k] || slope > most[k];
+        }
+        if (bent) { keep.push(j - 1); i = j - 1; afresh(); }
         if (edge) { keep.push(j); i = j; }
+        if (now && i < j) for (let k = 0, first = samples[i]; k < n; k++) {
+            least[k] = Math.max(least[k], (now[k] - hair[k] - first[k]) / (j - i));
+            most[k] = Math.min(most[k], (now[k] + hair[k] - first[k]) / (j - i));
+        }
     }
     return [...new Set(keep).add(samples.length - 1)];
 }
@@ -79,7 +89,7 @@ export const throughCamera = ([y, near]) => `${move(0, y)} scale(${near})`;
  */
 export function traceInRoom(id, samples, draw, weights, opacity) {
     trace(
-        id, samples.map((p, i) => p && [...p, ...camera[i]]), (p) => `${throughCamera(p.slice(-2))} ${draw(p)}`,
+        id, samples.map((p, i) => p && p.concat(camera[i])), (p) => `${throughCamera([p[p.length - 2], p[p.length - 1]])} ${draw(p)}`,
         [...weights, 1, 3.5], opacity
     );
 }

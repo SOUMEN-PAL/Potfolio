@@ -52,6 +52,7 @@ export function freeKit() {
 const sets = new Set(); // every scene that is lit by the studio
 /** Takes the reflections (again, after a lost graphics context) and hands them to everything that shows them. */
 export function relight() {
+  if (!renderer) return; // the graphics came back before initKit had its turn
   kit.env = photograph(renderer); if (mats.has('sheen')) mats.get('sheen').envMap = kit.env;
   for (const s of sets) { s.environment = kit.env; s.traverse((o) => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true; }); }
 }

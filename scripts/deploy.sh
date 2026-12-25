@@ -48,6 +48,14 @@ for bundle in "$dist"/originWasmWebApp.js "$dist"/originJsWebApp.js; do
   fi
 done
 
+# Compilers like to write down where a file lay when they read it. Nobody needs to know that of this computer.
+told="$(grep -rlaF -e "$HOME/" -e "$(basename "$work")" "$dist" || true)"
+if [ -n "$told" ]; then
+  echo "These files name folders of this computer; not deploying:" >&2
+  echo "$told" >&2
+  exit 1
+fi
+
 # Webpack names the app's .wasm files after a hash of their contents, so a changed file gets a new
 # name and browsers can keep these for good. Every other file (index.html, the .js loaders that
 # name those .wasm files, skiko, fonts) keeps Cloudflare's default of checking for a newer copy on

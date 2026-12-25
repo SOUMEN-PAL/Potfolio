@@ -30,4 +30,15 @@ kotlin {
             implementation(libs.kotlin.test)
         }
     }
+
+    // Error messages name the source file they come from. From here on, not from this computer's root folder: the messages
+    // are in the public .wasm.
+    compilerOptions { freeCompilerArgs.add("-Xklib-relative-path-base=${rootDir.absolutePath}") }
+}
+
+// Names of composables and their places in the source, for Android Studio's Layout Inspector and for traces. Neither can
+// look into a web page, and it would download them.
+composeCompiler {
+    includeSourceInformation = false
+    includeTraceMarkers = false
 }

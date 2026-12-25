@@ -22,7 +22,7 @@ export function simulate(view, landings, middle) {
     }));
     let top = 5;    // the layer that is uppermost now
 
-    const events = [], when = (t, f) => events.push([Math.round(t / TICK), f]);
+    const events = Array.from({ length: Math.ceil(LAP / TICK) + 1 }, () => null), when = (t, f) => (events[Math.round(t / TICK)] ??= []).push(f);
     for (const l of landings) {
         when(l.at, () => { layers[l.on].vy -= l.hit; layers[l.on].vtip -= l.along * l.hit * .04; });
         if (l.id !== 'slam') when(l.at + l.stay, () => { layers[l.on].vy -= 2.2; });
@@ -46,42 +46,59 @@ export function simulate(view, landings, middle) {
         loose.forEach((b, n) => { b.vh = 7 + chance(n) * 5; b.vx = chance(n + 40) * 6; b.vr = chance(n + 80) * 700; });
     });
 
-    // Twice: the second lap starts the way the first one ended.
-    for (const keep of [false, true]) for (let n = 0; n <= LAP / TICK; n++) {
-        const t = n * TICK;
-        for (const [due, happen] of events) if (due === n) happen();
-        const wedged = t > DUCK.squeezed && t < DUCK.out ? 1 : 0, crushed = t > at.slam;
+    /*
+     * One tick, in small functions that make nothing new: they run up to 160 000 times before there is a first picture, and the browser
+     * only makes fast code of a function that it sees often. The pulls begin at .1 and not at 0, or Chrome would take them for whole
+     * numbers, and have to change its mind.
+     */
+    const pull = LAYERS.map(() => ({ y: .1, tip: .1, side: .1 }));
+    /** What a layer's neighbour does to it, in one of its three ways to move. */
+    const spring = (f, there, here, apart, stiff, fast, its) => f + stiff * (there + apart - here) - 9 * (fast - its);
+    /** Springs from each layer to the next, down to the floor: up and down, tipping, and sideways. The duck holds two layers apart. */
+    function strain(k, l, below, above, wedged, crushed, level) {
+        const to = pull[k], duck = k === 4 ? wedged : 0, over = k === 3 ? -wedged : 0, stiff = k ? 700 : 900;
+        let y = spring(0, below.y, l.y, duck * .22, stiff, l.vy, below.vy), tip = spring(0, below.tip, l.tip, duck * -.12, 380, l.vtip, below.vtip);
+        let side = spring(0, below.side, l.side, 0, 350, l.vside, below.vside);
+        if (above) {
+            y = spring(y, above.y, l.y, over * .22, stiff, l.vy, above.vy); tip = spring(tip, above.tip, l.tip, over * -.12, 380, l.vtip, above.vtip);
+            side = spring(side, above.side, l.side, 0, 350, l.vside, above.vside);
+        }
+        to.y = k || l.y < 0 ? y - (crushed && k ? 420 : 0) : -GRAVITY; to.tip = tip - level; to.side = side;
+    }
+    function give(l, by) {
+        l.vy += by.y * TICK; l.y += l.vy * TICK; l.vtip += by.tip * TICK; l.tip += l.vtip * TICK; l.vside += by.side * TICK; l.side += l.vside * TICK;
+    }
+    /** Loose parts sit in a layer that moves under them. */
+    function rattle(b, push) {
+        b.vh -= (GRAVITY + push) * TICK; b.h += b.vh * TICK; b.x += b.vx * TICK;
+        if (b.h < 0) { b.h = 0; b.vh = b.vh < -1.2 ? b.vh * -.36 : 0; b.vr *= .5; }
+        const air = b.h > .01; b.vr -= (b.r * (air ? 60 : 900) + b.vr * (air ? 2 : 30)) * TICK; b.r += b.vr * TICK;
+    }
+    function tick(n) {
+        const t = n * TICK, wedged = t > DUCK.squeezed && t < DUCK.out ? 1 : 0, crushed = t > at.slam;
         const under = landings.find((l) => t >= l.at && t < l.at + l.stay);
         const where = under && (under.slide ? curve(under.slide, t - under.at) : under.along);
-
-        // Springs from each layer to the next, down to the floor: up and down, tipping, and sideways. The duck holds two layers apart.
-        const pull = [];
         for (let k = 0; k <= top; k++) {
-            const l = layers[k], below = layers[k - 1] ?? REST, above = k < top ? layers[k + 1] : null;
-            const spring = (q, stiff, duck = 0) => [[below, k === 4, 1], [above, k === 3, -1]].reduce(
-                (f, [o, held, way]) => o ? f + stiff * (o[q] + held * way * duck - l[q]) - 9 * (l['v' + q] - o['v' + q]) : f, 0
-            );
-            const level = t > 9.4 && t < 10.9 ? 11 * l.vtip : 0;  // when the light comes on
-            pull.push({
-                y: k || l.y < 0 ? spring('y', k ? 700 : 900, wedged * .22) - (crushed && k ? 420 : 0) : -GRAVITY,
-                tip: spring('tip', 380, wedged * -.12) - level,
-                side: spring('side', 350)
-            });
+            const level = t > 9.4 && t < 10.9 ? 11 * layers[k].vtip : 0;  // when the light comes on
+            strain(k, layers[k], k ? layers[k - 1] : REST, k < top ? layers[k + 1] : null, wedged, crushed, level);
         }
         for (let k = 0; k <= top; k++) {
-            const l = layers[k];
-            for (const q in pull[k]) { l['v' + q] += pull[k][q] * TICK; l[q] += l['v' + q] * TICK; }
+            const l = layers[k]; give(l, pull[k]);
             if (k && k === under?.on) { l.vy -= 70 * TICK; l.vtip -= where * 8 * TICK; }  // Pip's own weight
             const short = k ? layers[k - 1].y - (GAP - THICK - .02) - l.y : 0;
             if (short > 0) { l.y += short; l.vy = Math.max(l.vy, layers[k - 1].vy); }
         }
-        // Loose parts sit in a layer that moves under them.
         for (const b of loose) {
             if (b.on > top && t > .95) b.h = b.vh = b.r = b.vr = b.x = b.vx = 0;
-            b.vh -= (GRAVITY + clamp(pull[b.on]?.y ?? 0, -20, 60)) * TICK; b.h += b.vh * TICK; b.x += b.vx * TICK;
-            if (b.h < 0) { b.h = 0; b.vh = b.vh < -1.2 ? b.vh * -.36 : 0; b.vr *= .5; }
-            const air = b.h > .01; b.vr -= (b.r * (air ? 60 : 900) + b.vr * (air ? 2 : 30)) * TICK; b.r += b.vr * TICK;
+            rattle(b, b.on > top ? 0 : clamp(pull[b.on].y, -20, 60));
         }
+    }
+
+    // Twice: the second lap starts the way the first one ended.
+    for (const keep of [false, true]) for (let n = 0; n <= LAP / TICK; n++) {
+        const t = n * TICK;
+        if (events[n]) for (const happen of events[n]) happen();
+        tick(n);
         if (!keep || n % TICKS_A_SAMPLE) continue;
 
         // A pose is [x, y on the screen, slope, degrees turned, how near], or null when it is off the screen.

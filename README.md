@@ -79,6 +79,10 @@ would draw the character as a blank box.
   `webApp/build/dist/wasmJs/productionExecutable/`. Any static host works; it must serve `.wasm`
   files as `application/wasm`.
 
+The production build leaves out what the page never uses of Skia and of three.js, with the scripts in
+[`webApp/webpack/`](./webApp/webpack/). An update of Compose can bring a Skiko in which `trim-skiko.cjs`
+doesn't find its way. It then stops the build; its first lines say how to build without it.
+
 ## Deploying
 
 The site is served by Cloudflare Workers at <https://sudo-apt-install-brain.dev/> (and `www.`).

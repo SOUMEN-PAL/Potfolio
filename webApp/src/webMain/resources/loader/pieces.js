@@ -1,4 +1,5 @@
-/* Written by scripts/loader/pack.py: where every piece hangs from its origin, and how large it is, in 25ths of an em. scene.js reads it. */
+/* Written by scripts/loader/pack.py: where every piece hangs from its origin, and how large it is, in 25ths of an em. scene.js reads it.
+   loader.css repeats the place of the phone's back: after a change, scripts/loader/first-frame.mjs writes it there. */
 export default {
     wide: {
         yaw: 20, tilt: 34, hinge: {shackle: [9, -25], bell: [0, -52]}, at: {back: [-93, -39, 186, 81], glass: [-93, -37, 186, 78], lit: [-90, -37, 179, 70]},

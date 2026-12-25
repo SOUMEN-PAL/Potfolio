@@ -136,6 +136,7 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
         }
     }
     ReadLast(PageTag, last = ChaptersTag)
+    ForScreenReaders(ChaptersTag, opening = chapterTag(ToySection.Top), links = LinksTag)
     val closePanel = {
         quirks.panelOpen = false
         pip.requestFocus()

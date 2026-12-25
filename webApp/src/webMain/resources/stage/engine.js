@@ -278,7 +278,7 @@ export function start(host) {
     renderer.debug.checkShaderErrors = developing; // asking waits for the graphics card, up to 65 ms in a scene's first frame on a slow computer
     renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap; renderer.autoClear = false; renderer.info.autoReset = false; renderer.setClearColor(0, 0);
-    ticker.className = 'tick'; ticker.style.width = '1px'; tags.className = 'layer'; root.append(canvas, tags, ticker); size(); K.initKit(renderer, wake);
+    ticker.className = 'tick'; ticker.style.width = '1px'; tags.className = 'layer'; root.append(canvas, tags, ticker); size();
   } catch (e) { close(); throw e; }
   // A phone may drop the graphics of a page left in the background, and mostly gives them back at once. three.js brings the rest back
   // itself; the studio's reflections were only ever there. If they stay away, the page goes on without 3D until they return.
@@ -289,8 +289,11 @@ export function start(host) {
   for (const [name, v] of scenes.get('page')?.values ?? []) option(name, v);
   filling = true;
   const faces = (...fonts) => Promise.race([Promise.all(fonts.map((f) => document.fonts.load(f).catch(() => {}))), sleep(2500)]); let mono = null;
-  faces('400 40px "Special Gothic Expanded One"', '400 40px "Special Gothic"', '700 40px "Special Gothic"')
-    .then(() => { if (closed) return; watch.observe(ticker); watch.observe(root); fill(); });
+  // The studio's reflections take as long again as all of the above, so the page gets its turn before and after them.
+  const lit = nap().then(() => { if (!closed) K.initKit(renderer, wake); });
+  Promise.all([faces('400 40px "Special Gothic Expanded One"', '400 40px "Special Gothic"', '700 40px "Special Gothic"'), lit]).then(nap)
+    .then(() => { if (closed) return; watch.observe(ticker); watch.observe(root); fill(); })
+    .catch((e) => { if (closed) return; close(); console.info('3D is off.', e); host.status('', 'off'); });
 
   return {
     wake, drop, close,

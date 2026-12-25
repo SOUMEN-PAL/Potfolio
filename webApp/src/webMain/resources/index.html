@@ -64,8 +64,8 @@
             });
             // The 3D: three.js, the engine and the opening's scene, which stage/host.js asks for when the page is
             // there. They let everything above go first.
-            ['three/three.core.min', 'three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader',
-                'three/BufferGeometryUtils', 'state', 'kit', 'engine', 'scenes/top'].forEach(function (script) {
+            ['three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils', 'state',
+                'kit', 'engine', 'scenes/top'].forEach(function (script) {
                 fetchAhead('modulepreload', 'stage/' + script + '.js', null, 'low');
             });
         })();
