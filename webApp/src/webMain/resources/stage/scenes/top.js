@@ -3,10 +3,14 @@
 // The page sets (all of it can come late, and change):
 //   pull            0..100, the slider: how far apart the phone is at the top of the page. 60 until told
 //   mids            "a,b,c,d,e": where the middle of each step is, in px from the chapter's top. The layers follow these
-//   headlineBottom  px from the chapter's top. In a narrow window the phone stands under it
+//   headlineBottom  px from the chapter's top
 //   headlineRight   px from the window's left, where the headline's longest line ends. In a wide window the phone stands right of it
 //   headlineLine    px, the height of one of the headline's four lines. In a wide window two small toys hang in their gaps
-//   sheets          0 | 1: a narrow window, with the words in a sheet at the bottom
+//   narrow          0 | 1: no room for words beside the phone. At the top of the page it stands under them, cut off by the window's foot, and
+//                   goes up with the page; further down it has the window over the words about the layers to itself
+//   wordsBottom     px from the chapter's top, in a narrow window: where the first screen's words end. The phone stands under them
+//   keysRight, keysMiddle   px from the window's left and the chapter's top, in a narrow window: the pill hangs beside the first screen's two keys
+//   captionTop      px from the window's top, in a narrow window: where the words about a layer begin. The layers stay over them
 //   sideways        0 | 1: a phone held sideways
 //   names           "UI\nState\n…": the name tags, from the front layer to the back
 //   catch           1 each time the key that lies over Pip is pressed
@@ -161,7 +165,7 @@ export default async function (stage, K) {
     [await made.rune(), [-0.42, 0.2, -0.9], [0, 0.45, 0.1]],
     [bell(), [0.05, -1.62, 0.7], [-0.5, 0.3, -0.3]], [made.lock(), [3.75, -0.35, -0.6], [0.1, -0.55, 0.12]],
     [made.pill(), [3.12, -0.95, 0.9], [0.3, 0.2, 1.0]], [made.ball(0.2, C.white), [3.75, 1.5, -1.6], [0, 0, 0]], [made.ball(0.13, C.lilac), [3.34, 1.7, 0.2], [0, 0, 0]],
-  ].map(([m, p, r], i) => { if (i < 2 || i > 4) m.castShadow = false; if (i < 2 || i > 5) m.receiveShadow = false; const g = new THREE.Group(), n = [[1.05, 1.55], [0.98, 0.95], [-1.0, -1.0], [1.16, -0.95], [-1.12, -0.1], [-0.8, 0.42], [0.62, 1.95]][i]; g.add(m); scene.add(g); return { g, p, r, n, i, s: spring(0, 90, 11) }; });
+  ].map(([m, p, r], i) => { if (i < 2 || i > 4) m.castShadow = false; if (i < 2 || i > 5) m.receiveShadow = false; const g = new THREE.Group(); g.add(m); scene.add(g); return { g, p, r, n: [0, 0], u: 0, small: 1, i, s: spring(0, 90, 11) }; });
   const { tongue } = extras[2].g.children[0].userData, DOWN = new V(0, -1, 0), hang = new V(), bellQ = new THREE.Quaternion(), STILL = new THREE.Quaternion();
   function bell() {
     // Turned from the mouth up, so the surface faces out: an outer wall with a rounded lip, then a darker inside.
@@ -177,7 +181,7 @@ export default async function (stage, K) {
   // The tags hang on the layers, front to back.
   const anchors = layers.slice(0, 5).map((g) => { const o = new THREE.Object3D(); g.add(o); return o; }); let tags = [];
   const nameTags = () => { for (const l of tags) { l.el.remove(); stage.labels.splice(stage.labels.indexOf(l), 1); } tags = String(stage.get('names', '')).split('\n').filter(Boolean).slice(0, 5).map((text, i) => stage.label(stage.tag(text), anchors[i], { ax: 0, ay: 0.5, dx: 10 })); };
-  let narrow = false, spin = 0, spinV = 0, enter = 9, dist = 9.4, back = 1, view = 1, seen = 1, top = 0, heroY = 0, hung = [], aside = 0, low = 0, pull = +stage.get('pull', 60), stale = true;
+  let narrow = false, heroK = 1, stepK = 1, stepY = 0, px = 0, spin = 0, spinV = 0, enter = 9, dist = 9.4, back = 1, view = 1, seen = 1, heroY = 0, hung = [], aside = 0, low = 0, pull = +stage.get('pull', 60), stale = true;
   const slide = layers.map(() => 0), depth = layers.map(() => 0);
   // Where each step's middle sits on the page: the layers follow these, however tall the words are.
   let mids = [];
@@ -185,33 +189,47 @@ export default async function (stage, K) {
   const stepAt = (y, vh) => { const m = y + vh / 2, n = mids.length; if (m <= mids[0]) return y / Math.max(1, mids[0] - vh / 2); for (let i = 1; i < n; i++) if (m <= mids[i]) return i + (m - mids[i - 1]) / (mids[i] - mids[i - 1]); return n + (m - mids[n - 1]) / (mids[n - 1] - mids[n - 2]); };
   /** Fits everything to the window and to what the page has set. Until it has, the page is taken to be laid out as it was designed. */
   const layout = (w, h) => {
-    const { vw, vh } = stage; narrow = !!+stage.get('sheets', vw < 560 || (vw <= 900 && vh > 500) ? 1 : 0); low = +stage.get('sideways', vh <= 500 && vw >= 560 ? 1 : 0) ? 1 : 0;
+    const { vw, vh } = stage; narrow = !!+stage.get('narrow', vw < 560 || (vw <= 900 && vh > 500) ? 1 : 0); low = +stage.get('sideways', vh <= 500 && vw >= 560 ? 1 : 0) ? 1 : 0;
     const told = String(stage.get('mids', '')).split(',').map(parseFloat).filter(Number.isFinite), line = +stage.get('headlineLine', 0.93 * (narrow ? Math.min(vw * 0.126, vh * 0.086, 104) : Math.min(vw * 0.086, vh * 0.14, 140))), head = +stage.get('headlineBottom', (narrow ? 84 : clamp(vh * 0.13, 92, 136)) + 4 * line);
     mids = told.length > 1 ? told : [0, 1, 2, 3, 4].map((i) => Math.max(vh, 620) + (i + 0.5) * vh * (narrow ? 1 : 0.7));
     const up = narrow ? 300 : 0; if (up !== lift) { lift = up; if (mode === 'anr') home.redraw(); }
+    if (narrow) placeNarrow(w, h, head, line);
     // A wide window that is too square for the headline and the phone beside it is seen from further back, as if it were wider.
     const across = narrow ? 0 : Math.max(0, w - 1440) * 0.15, words = +stage.get('headlineRight', vw * 0.49);
     view = w / h; seen = narrow ? view : Math.max(view, Math.min(1.7, 1.33 + ((words - across) / vw - 0.492) * 4.4)); back = seen / view;
-    dist = 9.4; aside = across * 2 * dist * back * Math.tan((14 * Math.PI) / 180) / h; camera.fov = narrow ? 30 : 28; camera.updateProjectionMatrix(); anchors.forEach((o) => o.position.set(narrow ? 0.5 : 0.52, narrow ? -0.55 : -0.75, 0)); tags.forEach((l) => { l.ax = narrow ? 1 : 0; l.dx = narrow ? 22 : 10; }); heroY = (0.5 - head / h) * 2 * dist * Math.tan((camera.fov / 2) * Math.PI / 180) - 1.34;
-    const tall = 2 * Math.tan((camera.fov / 2) * Math.PI / 180); top = (0.5 - 78 / h) * tall;
+    dist = 9.4; aside = across * 2 * dist * back * Math.tan((14 * Math.PI) / 180) / h; camera.fov = narrow ? 30 : 28; camera.updateProjectionMatrix(); anchors.forEach((o) => o.position.set(narrow ? 0.5 : 0.52, narrow ? -0.55 : -0.75, 0)); tags.forEach((l) => { l.ax = narrow ? 1 : 0; l.dx = narrow ? 22 : 10; });
+    const tall = 2 * Math.tan((camera.fov / 2) * Math.PI / 180);
     // The bolt hangs after the headline's short first line and the rune after its short third, as large as the gap there.
     hung = narrow || low ? [] : [[1.08, 3.57, 1.457], [0.91, 1.5, 1.497]].map(([left, up, size], i) => {
       const px = tall * (dist * back - extras[i].p[2]) / h;
       return { x: (words - left * line - w / 2) * px, y: (h / 2 - head + up * line) * px, size: size * line * px };
     });
   };
+  /** In a narrow window the phone and the toys have their places between the page's words, all of them in the window's px. */
+  function placeNarrow(w, h, head, line) {
+    px = 2 * dist * Math.tan((15 * Math.PI) / 180) / h;
+    const words = +stage.get('wordsBottom', head + 0.42 * w), caption = +stage.get('captionTop', h * 0.74), first = head - 4 * line, phone = words + 0.06 * w;
+    heroK = Math.min(w * 0.573, 460) * px; heroY = (h / 2 - words) * px - 1.25 * heroK;
+    // The layers have the room between the page's bar and the words.
+    const from = 84, to = caption - 14; stepK = Math.min((to - from) * px / 4, w * px / 1.95); stepY = (h / 2 - (from + to) / 2) * px;
+    const right = +stage.get('keysRight', w * 0.67), free = w - right, places = [[w * 0.86, first + line * 2.1], [w * 0.845, first + line * 3.72], [w * 0.075, phone + 0.14 * w], [w * 0.945, phone + 0.02 * w], [right + Math.min(free / 2, 0.17 * w), +stage.get('keysMiddle', head + 0.3 * w)], [w * 0.6, first + line * 2.56], [w * 0.74, first + line * 0.3]];
+    extras.forEach((x, i) => { const u = px * (dist - x.p[2]) / dist, [left, down] = places[i]; x.n = [(left - w / 2) * u, (h / 2 - down) * u]; x.u = u; x.small = i === 4 ? clamp((free - 16) / 90, 0, 1) : 1; });
+  }
   nameTags(); stage.onResize(() => { stale = true; });
   stage.onSet((name, v) => { if (name === 'pull') pull = +v; else if (name === 'names') { nameTags(); stale = true; } else if (name === 'answer') { if (mode === 'anr') answer(v); } else if (name !== 'catch') stale = true; });
   stage.onDrag((dx, dy, phase) => { if (phase === 'move') { spin += dx * 0.008; spinV = dx * 0.008; } });
+  // In a narrow window the phone comes up with the page, and only when the slider has left is all of it free. It has hardly turned
+  // by then, and can be used until it lies down.
+  const UPRIGHT = 0.45;
   const appAt = () => { const r = stage.pick([scr]); if (!r?.uv) return -1; const x = r.uv.x * 465, y = (1 - r.uv.y) * 1037 + (mode === 'anr' ? lift : 0); if (mode === 'anr') return x < 40 || x > 425 ? -1 : y > 556 && y < 640 ? 100 : y > 642 && y < 726 ? 101 : -1; if (mode !== 'home') return -1; return apps.findIndex((_, i) => { const c = cell(i); return x > c.x - 8 && x < c.x + c.s + 8 && y > c.y - 8 && y < c.y + c.s + 34; }); };
-  const hover = () => { const n = stage.pointer.inside && p < 0.06 ? appAt() : -1; if (n !== hot) { hot = n; home.redraw(); stage.tell('cursor', n >= 0 ? 'pointer' : 'grab'); } };
+  const hover = () => { const n = stage.pointer.inside && p < (narrow ? UPRIGHT : 0.06) ? appAt() : -1; if (n !== hot) { hot = n; home.redraw(); stage.tell('cursor', n >= 0 ? 'pointer' : 'grab'); } };
   stage.onHover(hover);
   const set = (m) => { if (mode === m) return; mode = m; hot = -1; stage.tell('cursor', 'grab'); home.redraw(); };
   // Kept, or a scene that is built again would stand as the visitor last pulled it, with the dialog up again.
   const slideTo = (v) => { const from = pull; stage.keep('pull', v); stage.tween(0.5, (k) => { pull = lerp(from, v, k); stage.emit('pull', +pull.toFixed(2)); }); };
   async function restart() { set('boot'); slideTo(0); stage.keep('pull', 60); await stage.wait(1.7); set('home'); slideTo(60); stage.emit('say', 'Back. Nothing was lost.'); }
   const answer = (what) => { if (what === 'close') restart(); else { set('home'); slideTo(60); } };
-  stage.onTap(() => { const n = p < 0.06 ? appAt() : -1; if (n >= 100) answer(n === 100 ? 'close' : 'wait'); else if (n >= 0) stage.emit('open', apps[n][0]); });
+  stage.onTap(() => { const n = p < (narrow ? UPRIGHT : 0.06) ? appAt() : -1; if (n >= 100) answer(n === 100 ? 'close' : 'wait'); else if (n >= 0) stage.emit('open', apps[n][0]); });
   // The dialog's buttons are only a picture on the phone's screen, so the page lays a key for the keyboard over each. It hears
   // where they are as it does of Pip.
   let keys = null, keysIn = 0;
@@ -228,8 +246,8 @@ export default async function (stage, K) {
   const pip = buddy({ r: 0.125 }), pipUp = spring(0, 160, 12); pip.position.set(0.12, 1.07, -0.02); pip.traverse((m) => { m.castShadow = false; }); layers[2].add(pip); stage.hide(pip);
   let ex = 0, ey = 0, drawAt = 0, nextBlink = 2.4;
   function mood(dt, t) {
-    const v = pull, m = stage.pointer; pipUp.to = v > 86 && p < 0.1 ? 1 : 0; const u = pipUp.step(dt); pip.visible = u > 0.02; pip.scale.setScalar(Math.max(0.001, u));
-    if (p > 0.1) { if (mode === 'anr') set('home'); return; }
+    const v = pull, m = stage.pointer; const upright = p < (narrow ? UPRIGHT : 0.1); pipUp.to = v > 86 && upright ? 1 : 0; const u = pipUp.step(dt); pip.visible = u > 0.02; pip.scale.setScalar(Math.max(0.001, u));
+    if (!upright) { if (mode === 'anr') set('home'); return; }
     if (mode === 'home' && v >= 97 && open > 0.93) set('anr'); else if (mode === 'anr' && v < 90) set('home');
     still += dt; if (still > 40 && mode === 'home' && !stage.reduced) set('sleep');
     if (Math.abs(spinV) > 0.13 && dizzy <= 0 && mode === 'home') { dizzy = 2.2; home.redraw(); } else if (dizzy > 0) { dizzy -= dt; if (dizzy <= 0) home.redraw(); }
@@ -239,7 +257,7 @@ export default async function (stage, K) {
   }
 
   let p = 0, open = 0, focus = -1, pan = 0;
-  // The loader built this phone, so the page opens it. It drops into its place shut (on a phone it comes up from behind the sheet, clear of the words), with the loader's closed eyes on its screen;
+  // The loader built this phone, so the page opens it. It drops into its place shut (in a narrow window it comes up from under the window's foot, clear of the words), with the loader's closed eyes on its screen;
   // he wakes, it springs apart, and the toys fly out from between the layers. Once in a visit, and only from the top of the page.
   const cover = document.getElementById('pl-loader') ?? document.getElementById('loader'), show = !arrived && !stage.reduced && stage.top > -stage.vh * 0.2, FALL = 0.32, WAKE = 0.7, POP = 1, OUT = pull / 100;
   const pop = spring(0, 210, 12), hit = spring(0, 420, 15), swing = spring(0, 90, 11); let covered = show, since = 0, landed = false; arrived = true;
@@ -263,16 +281,18 @@ export default async function (stage, K) {
   stage.onFrame((dt, t) => {
     if (stale) { stale = false; layout(stage.w, stage.h); }
     const vh = stage.vh, y = -stage.top, end = stage.tall - vh; p = Math.max(0, stepAt(y, vh));
-    const n = mids.length, into = smooth(map(p, 0.12, 0.85)), out = smooth(map(y, end - vh * 0.3, end));
-    focus = p < 0.55 || y > end - vh * 0.14 ? -1 : clamp(Math.round(p) - 1, 0, n - 1);
-    stage.tags.classList.toggle('apart', p > 0.42 && y < end - vh * 0.18); stage.tell('past', p > 0.3 ? '1' : '0'); tags.forEach((l, i) => l.el.classList.toggle('is-on', i === focus));
+    const n = mids.length, into = smooth(narrow ? map(p, 0.3, 0.64) : map(p, 0.12, 0.85)), out = narrow ? 0 : smooth(map(y, end - vh * 0.3, end));
+    // In a narrow window no layer comes out before the page has said what they are, with all their names beside them (see StepTrack in OpeningSteps.kt).
+    focus = p < (narrow ? 0.86 : 0.55) || (!narrow && y > end - vh * 0.14) ? -1 : clamp(Math.round(p) - 1, 0, n - 1);
+    stage.tags.classList.toggle('apart', narrow ? p > 0.5 && p < 0.85 : p > 0.42 && y < end - vh * 0.18); stage.tell('past', p > 0.3 ? '1' : '0'); tags.forEach((l, i) => l.el.classList.toggle('is-on', i === focus));
     if (new Date().getMinutes() !== minute) { minute = new Date().getMinutes(); home.redraw(); }
     arrive(dt); for (const f of movers) f(t, dt); mood(dt, t); tellKeys(dt);
 
-    // How far apart: the visitor's slider at the top, fully open while reading the layers, closed again at the end.
+    // How far apart: the visitor's slider at the top, fully open while reading the layers, closed again at the end. A narrow window has no room to
+    // stay so far open, nor a side for the layer to come out to: there it gets more air, and the others stand closer.
     if (enter >= 9 || into > 0) open = damp(open, lerp(lerp(pull / 100, 1, into), 0, out), 9, dt);
-    const gapHero = narrow ? 0.4 : 0.46, gap = lerp(gapHero, narrow ? 0.62 : 0.66, into) * open; let z = 0;
-    const zs = layers.map((g, i) => { const h = g.userData.t; z -= h / 2; const at = z; z -= h / 2 + gap * (into > 0.5 && (i === focus || i === focus - 1) ? 1.25 : 1); return at; }), mid = (zs[0] + zs[5]) / 2;
+    const gapHero = narrow ? 0.4 : 0.46, gap = lerp(gapHero, narrow ? 0.5 : 0.66, into) * open, air = narrow ? 1.75 : 1.25, rest = narrow ? 0.52 : 1; let z = 0;
+    const zs = layers.map((g, i) => { const h = g.userData.t; z -= h / 2; const at = z; z -= h / 2 + gap * (into > 0.5 && focus >= 0 ? (i === focus || i === focus - 1 ? air : rest) : 1); return at; }), mid = (zs[0] + zs[5]) / 2;
     layers.forEach((g, i) => {
       depth[i] = damp(depth[i], zs[i] - mid * lerp(0.62, 1, into), 9, dt); slide[i] = damp(slide[i], i === focus ? 1 : 0, 7, dt);
       g.position.set(-slide[i] * (narrow ? 0.16 : 0.34), -slide[i] * 0.2, depth[i]);
@@ -282,23 +302,27 @@ export default async function (stage, K) {
     if (!stage.pointer.down) { spin += spinV; spinV *= Math.exp(-4 * dt); spin = damp(spin, 0, 2.2, dt); }
     pan = damp(pan, focus < 0 ? 0 : (focus - 2) * 0.44, 5, dt);
     const m = stage.pointer, u = clamp(enter / FALL), fall = narrow ? -0.72 * (1 - u) ** 2 : 1 - u * u, bob = Math.sin(t * 0.9) * 0.05 * clamp((enter - POP) / 2) + fall * 5;
-    const hx = narrow ? 0.12 : 0.1, hy = narrow ? -0.6 : -0.66, k = narrow ? 1.06 : 1.62 - low * 0.27;
+    const hx = narrow ? 0.12 : 0.1, hy = narrow ? -0.6 : -0.66, k = narrow ? heroK : 1.62 - low * 0.27;
     turn.rotation.set(lerp(hx - m.sy * 0.12, -0.98 - m.sy * 0.05, into), lerp(hy + m.sx * 0.24 + spin + swing.x, spin * 0.3, into), 0);
     rig.rotation.z = lerp(0.1 + swing.x * 0.16, 0.62 + m.sx * 0.1, into); const turned = Math.cos(turn.rotation.y) < 0.3; for (const b of backs) b.visible = turned;
     const wide = clamp((seen - 1.1) / 0.6), wideStep = clamp((view - 1.1) / 0.6), far = dist * lerp(back, 1, into);
-    turn.position.set(aside + lerp(narrow ? 0.12 : lerp(1.0, 2.02, wide), narrow ? -0.08 : lerp(0.7, 1.05, wideStep), into), lerp((narrow ? heroY : -0.16 - low * 0.22) + bob, (narrow ? 0.72 : -0.05) + pan * (narrow ? 0.7 : 1), into), 0);
-    const big = lerp(k, narrow ? 0.86 : 1.22, into), q = clamp(hit.x, -0.35, 0.45) * (1 - into); turn.scale.set(big * (1 + q * 0.32), big * (1 - q * 0.5), big * (1 + q * 0.32)); turn.visible = !covered;
+    // In a narrow window the phone goes up with the page, never faster, so it doesn't run into the words over it, and gently stops where the layers will be.
+    // Pulled wide open, its screen comes out to the left, and would be cut off there: it makes a little room.
+    const rises = narrow ? stepY - Math.log1p(Math.exp((stepY - heroY - y * px) / px / 36)) * 36 * px + bob * (1 - into) : lerp(-0.16 - low * 0.22 + bob, -0.05 + pan, into);
+    turn.position.set(aside + lerp(narrow ? 0.16 + clamp((open - 0.6) / 0.4) * 0.14 : lerp(1.0, 2.02, wide), narrow ? -0.08 : lerp(0.7, 1.05, wideStep), into), rises, 0);
+    const big = lerp(k, narrow ? stepK : 1.22, into), q = clamp(hit.x, -0.35, 0.45) * (1 - into); turn.scale.set(big * (1 + q * 0.32), big * (1 - q * 0.5), big * (1 + q * 0.32)); turn.visible = !covered;
     waves.forEach((w, i) => { const u = (t * 0.5 + i / 3) % 1; w.scale.setScalar(0.09 + u * 0.23); w.material.opacity = (1 - u) * 0.9 * smooth(map(open, 0.12, 0.5)); w.visible = open > 0.12 && into > 0.2; });
     for (const x of extras) {
       if (enter > POP + 0.03 + x.i * 0.035) x.s.to = 1; const e = x.s.step(dt), f = 1 + (x.p[2] + 2) * 0.18;
-      const hang = hung[x.i], size = hang ? hang.size : narrow ? 0.5 : x.i === 2 ? lerp(0.62, 1, wide) : 1;
+      const hang = hung[x.i], size = hang ? hang.size : narrow ? 0.5 * x.small : x.i === 2 ? lerp(0.62, 1, wide) : 1;
       x.g.visible = e > 0.01 && into < 0.98; x.g.scale.setScalar(Math.max(0.001, e * size * (1 - into * 0.4)));
       let [x0, y0] = hang ? [hang.x, hang.y] : narrow ? x.n : [aside + x.p[0], (x.p[1] - (x.i ? 0 : low * 0.5)) * back];
       if (x.i === 2 && !narrow) { x0 += 0.14 * (1 - wide); y0 -= (back - 1) * 0.55; }
-      // The lilac ball bobs right under the page's bar, which on a narrow window would cut its top off flat.
-      if (x.i === 6 && narrow) y0 = Math.min(y0, top * (dist - x.p[2]) - 0.15);
+      // In a narrow window they go up with the page, the bell and the lock out to the sides before the phone turns. Those between the words stay there.
+      const loose = !narrow || x.i === 2 || x.i === 3 || x.i === 6;
+      if (narrow) { y0 += y * x.u * (loose ? 1 + x.i * 0.05 : 1); if (x.i === 2 || x.i === 3) x0 += (x.i === 2 ? -1 : 1) * smooth(map(p, 0.12, 0.4)) * 0.8; }
       if (e < 1 && enter < 9) { x0 = lerp(turn.position.x, x0, e); y0 = lerp(turn.position.y, y0, e) + Math.sin(clamp(e) * Math.PI) * 0.35; }
-      x.g.position.set(x0 - m.sx * 0.12 * f, y0 + Math.sin(t * 0.8 + x.i * 1.9) * 0.08 - m.sy * 0.1 * f + into * (6 + x.i), x.p[2]);
+      x.g.position.set(x0 - m.sx * 0.12 * f, y0 + Math.sin(t * 0.8 + x.i * 1.9) * (loose ? 0.08 : 0.04) - m.sy * 0.1 * f + (narrow ? 0 : into * (6 + x.i)), x.p[2]);
       x.g.rotation.set(x.r[0] + Math.sin(t * 0.6 + x.i) * 0.12, x.r[1] + Math.sin(t * 0.45 + x.i * 2) * 0.22, x.r[2]);
     }
     // The bell's tongue hangs down whichever way the bell leans, a little less than all the way so it stays clear of the wall.

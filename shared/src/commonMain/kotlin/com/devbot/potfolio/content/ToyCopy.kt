@@ -66,6 +66,9 @@ object ToyCopy {
         }
     }
 
+    /** What a bar of the small stack does that stands beside a layer's words on a phone. */
+    fun showLayer(name: String) = "Show the $name layer"
+
     /** The buttons of the dialog the phone shows when it is pulled all the way apart, and what the scene calls them. */
     val Dialog = listOf("Close app" to "close", "Wait" to "wait")
 

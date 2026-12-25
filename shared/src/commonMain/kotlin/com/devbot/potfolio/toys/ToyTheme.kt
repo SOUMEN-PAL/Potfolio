@@ -42,6 +42,7 @@ object Toy {
     val Cobalt = Color(0xFF2347F5)
     val Sky = Color(0xFFBFE0FF)
     val Leaf = Color(0xFF2FA36B)
+    val Lilac = Color(0xFFCDBDFF)
 
     /** The side of a white key, and the grip on a slider. */
     val Putty = Color(0xFFC9CAC8)
@@ -64,8 +65,11 @@ val LocalGround = staticCompositionLocalOf { chapterOf(ToySection.Top).ground }
 data class ToyMetrics(val width: Float, val height: Float) {
     fun fluid(min: Float, vw: Float, max: Float): Float = (width * vw / 100f).coerceIn(min, max)
 
-    /** On a phone, or a tablet held upright, the words sit in a white sheet and the 3D passes behind it. */
-    val sheets: Boolean get() = width < 560f || (width <= 900f && height > 500f)
+    /** A phone, or a tablet held upright: the opening's words have no room beside the phone, and stand over and under it. */
+    val narrow: Boolean get() = width < 560f || (width <= 900f && height > 500f)
+
+    /** A narrow window so low that all in it has to stand closer, as on most phones while the browser shows its bars. */
+    val short: Boolean get() = narrow && height < 740f
 
     /** A phone held sideways. */
     val sideways: Boolean get() = height <= 500f && width >= 560f

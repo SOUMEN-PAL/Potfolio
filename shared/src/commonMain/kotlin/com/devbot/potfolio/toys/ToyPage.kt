@@ -183,9 +183,8 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
         ) {
             // First for the keyboard, though drawn over the page. ReadLast makes it so for screen readers.
             ToyNav(page, quirks, portfolio.profile.name, pip, Modifier.zIndex(1f))
-            if (quirks.panelOpen) {
-                Box(Modifier.zIndex(3f).fillMaxSize()) { DeveloperOptions(quirks, onOpen = page::open, onClose = closePanel) }
-            }
+            // Always here, since it leaves by itself.
+            Box(Modifier.zIndex(3f).fillMaxSize()) { DeveloperOptions(quirks, onOpen = page::open, onClose = closePanel) }
             Box(Modifier.zIndex(4f).fillMaxSize()) { Toast(quirks, scroll, headings) }
             CompositionLocalProvider(LocalReadersPlace provides place, LocalHeadings provides headings) {
                 Column(
