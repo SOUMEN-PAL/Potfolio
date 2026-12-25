@@ -2,8 +2,6 @@ package com.devbot.potfolio.content
 
 import org.jetbrains.compose.resources.DrawableResource
 import potfolio.shared.generated.resources.Res
-import potfolio.shared.generated.resources.app_ev_icon
-import potfolio.shared.generated.resources.app_ops_icon
 import potfolio.shared.generated.resources.ev_screen_1
 import potfolio.shared.generated.resources.ev_screen_2
 import potfolio.shared.generated.resources.ev_screen_3
@@ -11,51 +9,11 @@ import potfolio.shared.generated.resources.ev_screen_4
 import potfolio.shared.generated.resources.ops_screen_1
 import potfolio.shared.generated.resources.ops_screen_2
 import potfolio.shared.generated.resources.ops_screen_3
-import potfolio.shared.generated.resources.project_apylock_dark
-import potfolio.shared.generated.resources.project_apylock_light
-import potfolio.shared.generated.resources.project_apylock_screen_dark
-import potfolio.shared.generated.resources.project_apylock_screen_light
-import potfolio.shared.generated.resources.project_calculator_dark
-import potfolio.shared.generated.resources.project_calculator_light
-import potfolio.shared.generated.resources.project_calculator_screen_dark
-import potfolio.shared.generated.resources.project_calculator_screen_light
-import potfolio.shared.generated.resources.project_country_quiz_dark
-import potfolio.shared.generated.resources.project_country_quiz_light
-import potfolio.shared.generated.resources.project_country_quiz_screen_dark
-import potfolio.shared.generated.resources.project_country_quiz_screen_light
-import potfolio.shared.generated.resources.project_habito_dark
-import potfolio.shared.generated.resources.project_habito_light
-import potfolio.shared.generated.resources.project_habito_screen_dark
-import potfolio.shared.generated.resources.project_habito_screen_light
-import potfolio.shared.generated.resources.project_quotify_dark
-import potfolio.shared.generated.resources.project_quotify_light
-import potfolio.shared.generated.resources.project_quotify_screen_dark
-import potfolio.shared.generated.resources.project_quotify_screen_light
-import potfolio.shared.generated.resources.project_stock_up_dark
-import potfolio.shared.generated.resources.project_stock_up_light
-import potfolio.shared.generated.resources.project_stock_up_screen_dark
-import potfolio.shared.generated.resources.project_stock_up_screen_light
-import potfolio.shared.generated.resources.project_this_website_dark
-import potfolio.shared.generated.resources.project_this_website_light
-import potfolio.shared.generated.resources.project_this_website_screen_dark
-import potfolio.shared.generated.resources.project_this_website_screen_light
-import potfolio.shared.generated.resources.project_tip_calculator_dark
-import potfolio.shared.generated.resources.project_tip_calculator_light
-import potfolio.shared.generated.resources.project_tip_calculator_screen_dark
-import potfolio.shared.generated.resources.project_tip_calculator_screen_light
-import potfolio.shared.generated.resources.project_unit_converter_dark
-import potfolio.shared.generated.resources.project_unit_converter_light
-import potfolio.shared.generated.resources.project_unit_converter_screen_dark
-import potfolio.shared.generated.resources.project_unit_converter_screen_light
-import potfolio.shared.generated.resources.project_veggito_dark
-import potfolio.shared.generated.resources.project_veggito_light
-import potfolio.shared.generated.resources.project_veggito_screen_dark
-import potfolio.shared.generated.resources.project_veggito_screen_light
 
 /*
- * Everything the page says lives in this file. Replace the [bracketed] placeholders
- * with your own details. A null url hides that link ("Read the docs", "Résumé") or shows
- * the row or card without a link (no pointer cursor, no ↗) until you add one.
+ * The facts about me, for the page and for its copy as plain HTML (StaticPage.kt). How each chapter
+ * words them is in the copy files beside this one. A null url leaves that link out, or shows its
+ * words without one, until you add it.
  *
  * Only public material goes here: store listings, public repos, published articles.
  */
@@ -69,7 +27,6 @@ data class Profile(
     val city: String,
     val availability: String,
     val disciplines: String,
-    val revision: String,
     val headline: String,
     val headlineAccent: String,
     val story: String,
@@ -88,9 +45,9 @@ data class Sdk(
     val wordmark: String,
     val summary: String,
     val targets: String,
-    /** Blank hides the "REV" label in the parts list. */
+    /** Blank where there is none to name. */
     val version: String,
-    /** One line for the note beside Fig. 1; defaults to [summary]. */
+    /** The same in one line; defaults to [summary]. */
     val tagline: String = summary,
     val since: String = "",
     val install: String? = null,
@@ -102,7 +59,6 @@ data class Sdk(
 data class Screenshot(val image: DrawableResource, val aspect: Float)
 
 data class ShippedApp(
-    val code: String,
     /** The name as the stores list it. */
     val name: String,
     val company: String,
@@ -114,39 +70,18 @@ data class ShippedApp(
     val appStoreUrl: String? = null,
     /** Shown after the years, e.g. "In development" for an app not in the stores yet. */
     val status: String? = null,
-    /** A shorter name for the boxes in Fig. 1. */
-    val shortName: String = name,
-    /** Store icon and screenshots (public store assets only). */
-    val icon: DrawableResource? = null,
+    /** Store screenshots (public store assets only). */
     val screens: List<Screenshot> = emptyList(),
-) {
-    val inStores: Boolean get() = playStoreUrl != null || appStoreUrl != null
-}
+)
 
 data class Project(
-    val code: String,
     val name: String,
     val year: String,
     val summary: String,
     val stack: String,
     val url: String?,
-    /** The blueprint drawing shown for this project when it has no [creative]. */
-    val sketch: Sketch? = null,
     val isThisSite: Boolean = false,
-    /** Screens from the running app, laid out on a drawing sheet; shown in place of the sketch. */
-    val creative: Creative? = null,
-    /** The creative's main screen on its own, for the row of phones in Fig. 0. */
-    val screen: Screen? = null,
 )
-
-/**
- * A project's creative: its screens, captured from the app running on a Pixel emulator, on a
- * small drawing sheet. One per palette, so a dark page never shows a light card.
- */
-data class Creative(val light: DrawableResource, val dark: DrawableResource)
-
-/** One screen cut from a creative's main phone (the middle of three, or the first of two), per palette. */
-data class Screen(val light: DrawableResource, val dark: DrawableResource)
 
 /**
  * Where a date such as "2023" or "Dec 2023" falls on a timeline, in years: the middle of its
@@ -164,55 +99,17 @@ fun timelinePoint(date: String): Float? {
 
 private val Months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
-/** Something that happened on a [date] ("2023", "Feb 2025"), named in a couple of words; Fig. 0 links it to [chapter]. */
-data class Moment(val date: String, val label: String, val chapter: PageSection)
-
-/**
- * A stretch of a job: from [from] to [to] (null is now), and what I built in it, which Fig. 0
- * links to [builtChapter].
- */
-data class Stint(val from: String, val to: String?, val label: String, val built: String, val builtChapter: PageSection)
-
-/** A chapter's numbered marker on Fig. 0's year band, at the [date] its story starts. */
-data class ChapterMark(val section: PageSection, val date: String)
-
-/**
- * Fig. 0, the page's index, drawn as the story: a column per year with the projects built in it
- * as phones, the moments and the job underneath, and a numbered marker for each chapter. Every
- * phone, icon and marker links to its place further down. Projects and posts come from the rest
- * of the portfolio.
- */
-data class GlanceFigure(
-    val title: String,
-    /** The year the timeline starts. */
-    val from: Int,
-    /** Where the timeline ends, e.g. "Dec 2026". */
-    val now: String,
-    val milestones: List<Moment>,
-    val company: String,
-    val stints: List<Stint>,
-    /** Where the company's bar links to. */
-    val companyChapter: PageSection,
-    /** Where the posts link to. */
-    val postsChapter: PageSection,
-    /** One per section after the prologue: this figure is the page's only index. */
-    val chapters: List<ChapterMark>,
-)
-
-/** Which side project a blueprint illustration shows (drawn in ui/Illustrations.kt). */
-enum class Sketch { Calculator, Quiz, UnitConverter, TipCalculator, Quotes, Marketplace, Stocks, AppLock, Backend }
-
 /** An article or open-source entry. [meta] is a date, or a kind such as "PR · MERGED". */
 data class Entry(val title: String, val meta: String, val url: String?)
 
 /** A public coding profile and a few of its numbers. */
 data class CodingProfile(val site: String, val handle: String, val url: String, val stats: List<Pair<String, String>>)
 
-/** The appendix: how I work through a problem, and where the practice lives. */
+/** How I work through a problem, and where the practice lives. */
 data class PracticeFigure(val title: String, val intro: String, val questions: List<String>, val profiles: List<CodingProfile>)
 
 /** One layer of the app's module graph, top (hosts) to bottom (common). */
-data class ModuleLayer(val level: String, val modules: List<String>, val note: String, val highlight: Boolean = false)
+data class ModuleLayer(val level: String, val modules: List<String>, val note: String)
 
 /** One feature module of the backend: what it holds, what it may import, and whether it's built yet. */
 data class ServerFeature(val name: String, val holds: String, val imports: List<String>, val built: Boolean)
@@ -232,24 +129,21 @@ data class StructureFigure(
     val serverRules: List<String>,
 )
 
-/** One phase of a job, drawn as a node on the chapter-4 timeline. */
-data class Phase(val dates: String, val title: String, val kind: String, val points: List<String>, val current: Boolean = false)
+/** One phase of a job. */
+data class Phase(val dates: String, val title: String, val kind: String, val points: List<String>)
 
 /** One of the ideas I build by, shown in the prologue. */
 data class Principle(val title: String, val body: String)
 
 /**
- * The frame-timing figure. The headline [stats] are measured; the bars are a schematic of the
- * pattern (see [caption]), drawn deterministically so the figure is the same on every load.
+ * The frame timing of one animation, before and after. The [stats] are measured.
  */
 data class PerfFigure(
     val title: String,
     val intro: String,
     val beforeLane: String,
     val afterLane: String,
-    val beforeNote: String,
     val stats: List<Pair<String, String>>,
-    val caption: String,
 )
 
 /** The opening words of one chapter of the story. */
@@ -258,16 +152,16 @@ data class ChapterText(
     val years: String,
     val title: String,
     val story: List<String>,
-    /** A line from one of my own posts, shown as a pull quote, and where it came from. */
+    /** A line from one of my own posts, and where it came from. */
     val quote: String? = null,
     val quoteSource: String = "",
 )
 
-/** A single moment worth a figure of its own, like a first merged pull request. */
-data class Milestone(val title: String, val body: String, val stamp: String, val stampDetail: String, val url: String?)
+/** A moment of its own, like a first merged pull request. */
+data class Milestone(val title: String, val body: String, val url: String?)
 
-/** One band of the BLE stack diagram; two [boxes] side by side for the per-platform layer. */
-data class BleLayer(val label: String, val boxes: List<String>, val note: String, val highlight: Boolean = false)
+/** One layer of the BLE stack; two [boxes] for the one that each platform has its own of. */
+data class BleLayer(val label: String, val boxes: List<String>, val note: String)
 
 data class DesignNote(val title: String, val body: String)
 
@@ -287,7 +181,6 @@ data class BleShowcase(
 data class Portfolio(
     val profile: Profile,
     val principles: List<Principle>,
-    val glance: GlanceFigure,
     val perf: PerfFigure,
     val zyneticPhases: List<Phase>,
     val structure: StructureFigure,
@@ -303,16 +196,15 @@ data class Portfolio(
     val nowProjects: List<Project>,
     val writing: List<Entry>,
     val openSource: List<Entry>,
-    val platforms: List<String>,
 ) {
     fun chapter(section: PageSection): ChapterText = chapters.first { it.section == section }
 
-    /** Every side project, oldest first, for the row of phones in Fig. 0. */
+    /** Every side project, oldest first. */
     val projectsByDate: List<Project>
         get() = (firstApps + learningProjects + nowProjects).sortedBy { timelinePoint(it.year) ?: Float.MAX_VALUE }
 }
 
-/** The story's chapters, in order. The title block's index links to these. */
+/** The sections of the page as plain HTML, in order. An address that leads to one works on the page too (see ToyAddresses.kt). */
 enum class PageSection(val number: Int, val title: String) {
     Prologue(0, "Prologue"),
     HelloWorld(1, "Hello, world"),
@@ -333,7 +225,6 @@ val Me = Portfolio(
         city = "Delhi NCR",
         availability = "Busy learning and growing",
         disciplines = "Mobile · Android · iOS · KMP",
-        revision = "2026.12",
         headline = "I build the layers apps ",
         headlineAccent = "stand on.",
         story = "I'm a mobile engineer who keeps ending up under the UI — the SDK every screen calls, " +
@@ -364,35 +255,6 @@ val Me = Portfolio(
                 "going until the timeline is calm.",
         ),
     ),
-    glance = GlanceFigure(
-        title = "The story in one drawing",
-        from = 2022,
-        now = "Dec 2026",
-        milestones = listOf(
-            Moment("2022", "C++ · LPU", PageSection.HelloWorld),
-            Moment("2023", "GDSC Android", PageSection.HelloWorld),
-            Moment("Sep 2024", "SIH 2024", PageSection.Learning),
-            Moment("Feb 2025", "First PR merged", PageSection.FirstPr),
-        ),
-        company = "Zynetic",
-        stints = listOf(
-            Stint("Jun 2025", "May 2026", "Intern", built = "BLE stack", builtChapter = PageSection.UnderTheUi),
-            Stint("May 2026", null, "Engineer", built = "Beacon SDK", builtChapter = PageSection.UnderTheUi),
-        ),
-        companyChapter = PageSection.Zynetic,
-        postsChapter = PageSection.WritingItDown,
-        chapters = listOf(
-            ChapterMark(PageSection.HelloWorld, "2022"),
-            // Problem solving started with DSA every day on GeeksforGeeks.
-            ChapterMark(PageSection.Practice, "2023"),
-            ChapterMark(PageSection.Learning, "2024"),
-            ChapterMark(PageSection.FirstPr, "Feb 2025"),
-            ChapterMark(PageSection.Zynetic, "Jun 2025"),
-            ChapterMark(PageSection.WritingItDown, "Sep 2025"),
-            ChapterMark(PageSection.UnderTheUi, "2026"),
-            ChapterMark(PageSection.Now, "Dec 2026"),
-        ),
-    ),
     perf = PerfFigure(
         title = "Performance before pixels",
         intro = "The onboarding animation above, the way I look at it: frame by frame against the " +
@@ -400,14 +262,11 @@ val Me = Portfolio(
             "the scene is there on its first frame and every frame stays under budget.",
         beforeLane = "Before · Lottie file",
         afterLane = "After · drawn in Compose",
-        beforeNote = "Blank wait while the 1 MB+ file parses",
         stats = listOf(
             "0" to "janky frames at 120 Hz on a budget Android phone",
             "3 → 1.1 MB" to "animation size after taking the file apart",
             "< 1.3 %" to "of pixels differ from the designer's frames",
         ),
-        caption = "Schematic of the frame-timing pattern, drawn in the style of a Perfetto trace. The numbers " +
-            "above are the measured results.",
     ),
     zyneticPhases = listOf(
         Phase(
@@ -429,7 +288,6 @@ val Me = Portfolio(
                 "Built Beacon SDK after a third-party SDK froze the app",
                 "Motion, haptics and frame-time work on every release",
             ),
-            current = true,
         ),
     ),
     structure = StructureFigure(
@@ -445,7 +303,6 @@ val Me = Portfolio(
                 "L5 · Features",
                 listOf("home", "scan to charge", "wallet", "bookings", "rfid", "profile", "+ 8 more"),
                 "Independent: no feature depends on another",
-                highlight = true,
             ),
             ModuleLayer("L4 · UI", listOf("shared:ui", "shared:maps"), "The UI kit"),
             ModuleLayer("L3 · Design", listOf("shared:designSystem"), "Theme, type, colours, resources"),
@@ -596,46 +453,28 @@ val Me = Portfolio(
         ),
     ),
     firstApps = listOf(
-        Project("1.1", "Calculator", "2023", "The classic first app: a calculator in Kotlin with XML views.", "Kotlin · Views · repo",
-            "https://github.com/SOUMEN-PAL/Calculator", Sketch.Calculator,
-            creative = Creative(Res.drawable.project_calculator_light, Res.drawable.project_calculator_dark),
-            screen = Screen(Res.drawable.project_calculator_screen_light, Res.drawable.project_calculator_screen_dark)),
-        Project("1.2", "Country Quiz", "2023", "Pick a name, answer the flags, get a score.", "Kotlin · Views · repo",
-            "https://github.com/SOUMEN-PAL/Country-Quiz-App", Sketch.Quiz,
-            creative = Creative(Res.drawable.project_country_quiz_light, Res.drawable.project_country_quiz_dark),
-            screen = Screen(Res.drawable.project_country_quiz_screen_light, Res.drawable.project_country_quiz_screen_dark)),
-        Project("1.3", "Unit Converter", "Dec 2023", "My first app in Jetpack Compose.", "Kotlin · Compose · repo",
-            "https://github.com/SOUMEN-PAL/Unit-Converter", Sketch.UnitConverter,
-            creative = Creative(Res.drawable.project_unit_converter_light, Res.drawable.project_unit_converter_dark),
-            screen = Screen(Res.drawable.project_unit_converter_screen_light, Res.drawable.project_unit_converter_screen_dark)),
+        Project("Calculator", "2023", "The classic first app: a calculator in Kotlin with XML views.", "Kotlin · Views · repo",
+            "https://github.com/SOUMEN-PAL/Calculator"),
+        Project("Country Quiz", "2023", "Pick a name, answer the flags, get a score.", "Kotlin · Views · repo",
+            "https://github.com/SOUMEN-PAL/Country-Quiz-App"),
+        Project("Unit Converter", "Dec 2023", "My first app in Jetpack Compose.", "Kotlin · Compose · repo",
+            "https://github.com/SOUMEN-PAL/Unit-Converter"),
     ),
     learningProjects = listOf(
-        Project("2.1", "Tip Calculator", "Feb 2024", "Compose, Material 3 and MVVM — the first README where I explained my architecture.",
-            "Compose · MVVM · repo", "https://github.com/SOUMEN-PAL/Tip-Calculator", Sketch.TipCalculator,
-            creative = Creative(Res.drawable.project_tip_calculator_light, Res.drawable.project_tip_calculator_dark),
-            screen = Screen(Res.drawable.project_tip_calculator_screen_light, Res.drawable.project_tip_calculator_screen_dark)),
-        Project("2.2", "QUOTIFY", "Jun 2024", "Quotes that still load offline: Retrofit for the network, Room for the cache, StateFlow in between.",
-            "Retrofit · Room · repo", "https://github.com/SOUMEN-PAL/QUOTIFY", Sketch.Quotes,
-            creative = Creative(Res.drawable.project_quotify_light, Res.drawable.project_quotify_dark),
-            screen = Screen(Res.drawable.project_quotify_screen_light, Res.drawable.project_quotify_screen_dark)),
-        Project("2.3", "Veggito", "Sep 2024", "A farmer-to-consumer marketplace with a farmers' portal, cart and Google sign-in — our Smart India Hackathon 2024 entry.",
-            "Kotlin · SIH 2024 · repo", "https://github.com/SOUMEN-PAL/Veggito", Sketch.Marketplace,
-            creative = Creative(Res.drawable.project_veggito_light, Res.drawable.project_veggito_dark),
-            screen = Screen(Res.drawable.project_veggito_screen_light, Res.drawable.project_veggito_screen_dark)),
-        Project("2.4", "STOCK UP", "Oct 2024", "Search stocks across NYSE, BSE and NSE by symbol — built to handle every screen size and every error state.",
-            "Compose · repo", "https://github.com/SOUMEN-PAL/STOCKUP", Sketch.Stocks,
-            creative = Creative(Res.drawable.project_stock_up_light, Res.drawable.project_stock_up_dark),
-            screen = Screen(Res.drawable.project_stock_up_screen_light, Res.drawable.project_stock_up_screen_dark)),
-        Project("2.5", "ApyLock", "Nov 2024", "Locks the apps that pull you away. My most-starred repo, and a hard lesson in Android's accessibility service.",
-            "Kotlin · Android · repo", "https://github.com/SOUMEN-PAL/ApyLock", Sketch.AppLock,
-            creative = Creative(Res.drawable.project_apylock_light, Res.drawable.project_apylock_dark),
-            screen = Screen(Res.drawable.project_apylock_screen_light, Res.drawable.project_apylock_screen_dark)),
+        Project("Tip Calculator", "Feb 2024", "Compose, Material 3 and MVVM — the first README where I explained my architecture.",
+            "Compose · MVVM · repo", "https://github.com/SOUMEN-PAL/Tip-Calculator"),
+        Project("QUOTIFY", "Jun 2024", "Quotes that still load offline: Retrofit for the network, Room for the cache, StateFlow in between.",
+            "Retrofit · Room · repo", "https://github.com/SOUMEN-PAL/QUOTIFY"),
+        Project("Veggito", "Sep 2024", "A farmer-to-consumer marketplace with a farmers' portal, cart and Google sign-in — our Smart India Hackathon 2024 entry.",
+            "Kotlin · SIH 2024 · repo", "https://github.com/SOUMEN-PAL/Veggito"),
+        Project("STOCK UP", "Oct 2024", "Search stocks across NYSE, BSE and NSE by symbol — built to handle every screen size and every error state.",
+            "Compose · repo", "https://github.com/SOUMEN-PAL/STOCKUP"),
+        Project("ApyLock", "Nov 2024", "Locks the apps that pull you away. My most-starred repo, and a hard lesson in Android's accessibility service.",
+            "Kotlin · Android · repo", "https://github.com/SOUMEN-PAL/ApyLock"),
     ),
     firstPr = Milestone(
         title = "Kiwix Android #4217",
         body = "Moved the Help screen to Jetpack Compose. Merged in February 2025, after the first attempt (#4174) was closed.",
-        stamp = "Merged",
-        stampDetail = "kiwix-android · Feb 2025",
         url = "https://github.com/kiwix/kiwix-android/pull/4217",
     ),
     featuredSdk = Sdk(
@@ -684,7 +523,6 @@ val Me = Portfolio(
                 "L2 · Protocol",
                 listOf("Protocol client"),
                 "One function per command. Owns the session; frames in, typed replies out.",
-                highlight = true,
             ),
             BleLayer("L1 · Transport", listOf("Android · BluetoothGatt", "iOS · CoreBluetooth"), "expect/actual, one link for the whole app."),
         ),
@@ -743,9 +581,7 @@ val Me = Portfolio(
     ),
     apps = listOf(
         ShippedApp(
-            code = "B1",
             name = "Zynetic – EV Charging Network",
-            shortName = "Zynetic EV Charging",
             company = "Zynetic",
             role = "Intern → Software Engineer",
             summary = "EV charging for drivers: find a charger, scan to charge, follow the session live, top up a wallet and manage RFID cards.",
@@ -753,7 +589,6 @@ val Me = Portfolio(
             years = "2025–now",
             playStoreUrl = "https://play.google.com/store/apps/details?id=org.zynetic.zyneticae",
             appStoreUrl = "https://apps.apple.com/app/id6756704895",
-            icon = Res.drawable.app_ev_icon,
             screens = listOf(
                 Screenshot(Res.drawable.ev_screen_1, 405f / 720f),
                 Screenshot(Res.drawable.ev_screen_2, 405f / 720f),
@@ -762,7 +597,6 @@ val Me = Portfolio(
             ),
         ),
         ShippedApp(
-            code = "B2",
             name = "Operations App",
             company = "Zynetic",
             role = "Intern → Software Engineer",
@@ -770,7 +604,6 @@ val Me = Portfolio(
             platforms = "Android · iOS",
             years = "2025–now",
             playStoreUrl = "https://play.google.com/store/apps/details?id=org.zynetic.engineerapp",
-            icon = Res.drawable.app_ops_icon,
             screens = listOf(
                 Screenshot(Res.drawable.ops_screen_1, 648f / 1440f),
                 Screenshot(Res.drawable.ops_screen_2, 648f / 1440f),
@@ -778,7 +611,6 @@ val Me = Portfolio(
             ),
         ),
         ShippedApp(
-            code = "B3",
             name = "Z1 by Zynetic",
             company = "Zynetic",
             role = "Intern → Software Engineer",
@@ -789,18 +621,14 @@ val Me = Portfolio(
         ),
     ),
     nowProjects = listOf(
-        Project("7.1", "BookAMovie", "Aug 2026", "A multi-module Spring Boot backend with JWT sessions and role-based access.",
-            "Java 17 · Spring Boot · repo", "https://github.com/SOUMEN-PAL/BookAMovie", Sketch.Backend),
-        Project("7.2", "This website", "2026", "Compose Multiplatform compiled to Kotlin/Wasm. Flip \"Construction lines\" at the top to see how it's laid out.",
-            "Compose · Kotlin/Wasm", null, isThisSite = true,
-            creative = Creative(Res.drawable.project_this_website_light, Res.drawable.project_this_website_dark),
-            screen = Screen(Res.drawable.project_this_website_screen_light, Res.drawable.project_this_website_screen_dark)),
-        Project("7.3", "Habito", "2025",
+        Project("BookAMovie", "Aug 2026", "A multi-module Spring Boot backend with JWT sessions and role-based access.",
+            "Java 17 · Spring Boot · repo", "https://github.com/SOUMEN-PAL/BookAMovie"),
+        Project("This website", "2026", "Compose Multiplatform compiled to Kotlin/Wasm. Flip \"Construction lines\" at the top to see how it's laid out.",
+            "Compose · Kotlin/Wasm", null, isThisSite = true),
+        Project("Habito", "2025",
             "A habit app that schedules goals with exact-alarm reminders, reports screen time from usage stats " +
                 "and blocks distracting apps through an accessibility service. Designed in Figma; still being built.",
-            "Compose · Firebase · repo", "https://github.com/SOUMEN-PAL/Habito",
-            creative = Creative(Res.drawable.project_habito_light, Res.drawable.project_habito_dark),
-            screen = Screen(Res.drawable.project_habito_screen_light, Res.drawable.project_habito_screen_dark)),
+            "Compose · Firebase · repo", "https://github.com/SOUMEN-PAL/Habito"),
     ),
     writing = listOf(
         Entry(
@@ -857,5 +685,4 @@ val Me = Portfolio(
         ),
         Entry("SOUMEN-PAL on GitHub — 65 public repositories", "GITHUB", "https://github.com/SOUMEN-PAL"),
     ),
-    platforms = listOf("Android", "iOS", "Web · Kotlin/Wasm"),
 )

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Takes the link-preview image (og:image in index.html): the top of the page at 1200 × 630, as a
-// first-time visitor sees it (light, construction lines on). Run it again when the title block
-// or the headline changes. Needs Node 22+ and Google Chrome (set CHROME to use another build).
+// first-time visitor sees it. Run it again when the opening changes. Needs Node 22+ and Google
+// Chrome (set CHROME to use another build).
+// The phone in the picture shows the time: TZ sets another, e.g. TZ=Asia/Tokyo.
 //
 // usage: node scripts/capture-og-image.mjs [url]
 //   url defaults to the live site; a local production build works too, e.g. the portfolio-dist
@@ -19,7 +20,7 @@ const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'webApp/src/webM
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// A fresh profile, so no saved theme or other state from an earlier visit.
+// A fresh profile, so nothing is left of an earlier visit.
 const profile = await mkdtemp(join(tmpdir(), 'og-image-'));
 const browser = spawn(chrome, [
     '--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -33,9 +34,9 @@ try {
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 630, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url });
-    // The app removes #loader once its fonts are in and the page is drawn.
+    // The app removes #loader once its fonts are in and the page is drawn, and Pip leaves #pl-loader.
     const loaded = () => send('Runtime.evaluate', {
-        expression: "document.readyState === 'complete' && !document.getElementById('loader')",
+        expression: "document.readyState === 'complete' && !document.querySelector('#loader, #pl-loader')",
         returnByValue: true,
     }).then((r) => r.result.value);
     const deadline = Date.now() + 60_000;
@@ -43,7 +44,7 @@ try {
         if (Date.now() > deadline) throw new Error(`${url} didn't finish loading in 60 s`);
         await sleep(250);
     }
-    await sleep(2000); // let the page's entrance animations settle
+    await sleep(5000); // Pip lands, the phone comes apart, and the toys come to rest
 
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
     await writeFile(out, Buffer.from(data, 'base64'));

@@ -1,0 +1,472 @@
+package com.devbot.potfolio.toys
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.devbot.potfolio.content.Portfolio
+import com.devbot.potfolio.content.Profile
+import com.devbot.potfolio.content.StackStep
+import com.devbot.potfolio.content.ToyCopy
+import com.devbot.potfolio.content.ToySection
+import com.devbot.potfolio.stage.SceneStatus
+import com.devbot.potfolio.stage.Stage
+import com.devbot.potfolio.stage.WordsBehind
+import com.devbot.potfolio.stage.scenePointer
+import com.devbot.potfolio.stage.stageWindow
+import kotlin.math.roundToInt
+
+private val Scene = ToySection.Top.id
+private const val SceneTag = "toy-top-scene"
+
+/** The opening's sizes in one window, in dp. [flat] is without 3D, where the layers are a plain list. */
+@Immutable
+internal data class OpeningSizes(val m: ToyMetrics, val flat: Boolean) {
+    val headline: Float = when {
+        m.sheets -> minOf(m.width * 0.126f, m.height * 0.086f, 104f)
+        m.sideways -> minOf(m.width * 0.052f, m.height * 0.094f)
+        m.width <= 1200f -> minOf(m.width * 0.082f, m.height * 0.14f)
+        else -> minOf(m.width * 0.091f, m.height * 0.14f, 140f)
+    }
+    val heroHeight: Float = when {
+        m.sideways -> m.height
+        m.sheets && flat -> 0f
+        else -> maxOf(m.height, 620f)
+    }
+    val heroTop: Float = if (m.sheets) 84f else if (m.sideways) 70f else (m.height * 0.13f).coerceIn(92f, 136f)
+    val heroFoot: Float = if (m.sheets) 0f else if (m.sideways) 12f else foot
+    val heroGap: Float = if (m.sheets) (if (flat) 36f else 0f) else if (m.sideways) 8f else 20f
+
+    /** From the window's foot to what stands there: the last words of the hero, and the slider. */
+    private val foot: Float get() = (m.height * 0.05f).coerceIn(28f, 56f)
+
+    val stepHeight: Float = if (m.sheets) m.height else m.height * 0.7f
+    val stepsFoot: Float = m.height * (if (m.sheets) 0.34f else 0.48f)
+    val stepName: Float = when {
+        flat -> m.fluid(40f, 4.4f, 62f)
+        m.sheets -> m.fluid(40f, 11.5f, 76f)
+        m.sideways -> m.fluid(40f, 6.6f, 64f)
+        else -> m.fluid(48f, 6.6f, 96f)
+    }
+    val stepGap: Float = if (m.sheets) 6f else if (m.sideways) 8f else 14f
+
+    /** How far the slider is from the window's right side and foot. On a sheet it is centred above the sheet instead. */
+    val sliderSide: Float = minOf(m.inset.value, 100f)
+    val sliderFoot: Float = when {
+        m.sheets -> (m.height * 0.022f).coerceIn(8f, 18f)
+        m.sideways -> 14f
+        else -> foot
+    }
+}
+
+/**
+ * The first chapter: a phone that comes apart into the five layers under its screen. The headline
+ * stands behind it, the visitor pulls it apart with the slider, and the layers' names pass over it
+ * while it stays where it is.
+ */
+@Composable
+internal fun Opening(page: ToyPageState, portfolio: Portfolio) {
+    val stage = page.stage
+    val m = LocalToyMetrics.current
+    val quirks = LocalQuirks.current
+    val flat = !page.has3d
+    val sizes = remember(m, flat) { OpeningSizes(m, flat) }
+    val density = LocalDensity.current.density
+    val steps = remember(portfolio) { ToyCopy.stack(portfolio.ble) }
+    val phone = remember(stage, page) { PhoneState(stage, onLost = { page.landing(ToySection.Top).land() }) }
+    val places = remember(stage, density) { OpeningPlaces(stage, density, steps.size) }
+
+    LaunchedEffect(phone, m, steps) {
+        stage.set(Scene, "names", steps.joinToString("\n") { it.name })
+        stage.set(Scene, "sheets", if (m.sheets) 1f else 0f)
+        stage.set(Scene, "sideways", if (m.sideways) 1f else 0f)
+    }
+    DisposableEffect(phone) {
+        stage.set(Scene, "pull", phone.pull)
+        val stop = stage.listen(Scene) { name, value ->
+            when (name) {
+                "open" -> ToySection.of(value)?.let(page::open)
+                "say" -> quirks.say(value)
+                else -> phone.report(name, value)
+            }
+        }
+        onDispose(stop)
+    }
+
+    ReadLast(chapterTag(ToySection.Top), last = SceneTag)
+    ToyChapter(page, ToySection.Top) {
+        // Before the scene for the keyboard, and drawn over it. ReadLast makes it so for screen readers.
+        Column(Modifier.zIndex(1f).fillMaxWidth().graphicsLayer()) {
+            Hero(page, portfolio.profile, sizes, places)
+            if (flat) {
+                StepList(steps, sizes)
+            } else {
+                steps.forEachIndexed { i, step -> PassingStep(step, first = i == 0, sizes) { top, height -> places.step(i, top, height) } }
+                Spacer(Modifier.size(0.dp, sizes.stepsFoot.dp))
+            }
+        }
+        if (!flat) PhoneWindow(page, phone, sizes, places)
+    }
+}
+
+/** What the scene says about itself, and where the slider is. [onLost] is for the keyboard, when what it was on goes away. */
+@Stable
+private class PhoneState(private val stage: Stage, private val onLost: () -> Unit) {
+    /** What stands over the phone for the keyboard to be on. */
+    enum class Control { Slider, Dialog }
+
+    /** How far the phone is pulled apart, 0 to 100. The scene slides it too, when the phone falls over and starts again. */
+    var pull by mutableFloatStateOf(60f)
+        private set
+    var cursor by mutableStateOf("grab")
+        private set
+
+    /** The page is past the hero, where the scroll pulls the phone apart and the slider has nothing to do. */
+    var past by mutableStateOf(false)
+        private set
+
+    /** Where the dialog's buttons are drawn on the phone, in the order of ToyCopy.Dialog. Empty without one. */
+    var dialog by mutableStateOf(emptyList<Rect>())
+        private set
+
+    // They sway with the phone. That is only followed while the keyboard is on them, so the page isn't
+    // drawn again for a key nobody sees; until then, what the page knows is where they turned up.
+    private var dialogNow = emptyList<Rect>()
+    private var held: Control? = null
+
+    fun hold(control: Control, on: Boolean) {
+        if (on) held = control else if (held == control) held = null
+        if (on && dialog.isNotEmpty()) dialog = dialogNow
+    }
+
+    fun pullTo(value: Float) {
+        pull = value
+        stage.set(Scene, "pull", value)
+    }
+
+    fun report(name: String, value: String) {
+        when (name) {
+            "pull" -> value.toFloatOrNull()?.let { pull = it.coerceIn(0f, 100f) }
+            "cursor" -> cursor = value
+            "past" -> {
+                if (value == "1") lose(Control.Slider)
+                past = value == "1"
+            }
+            "dialog" -> {
+                dialogNow = rects(value)
+                if (dialogNow.isEmpty()) lose(Control.Dialog)
+                if (held == Control.Dialog || dialog.isEmpty() || dialogNow.isEmpty()) dialog = dialogNow
+            }
+        }
+    }
+
+    private fun lose(control: Control) {
+        if (held == control) onLost()
+    }
+}
+
+/** Tells the scene where the words are, down from the chapter's top, whenever that changes. */
+@Stable
+private class OpeningPlaces(stage: Stage, private val density: Float, steps: Int) {
+    private val mids = FloatArray(steps)
+    private val told = Told(stage, Scene)
+
+    /** The top of the intro, in pixels; on narrow windows that is the white sheet the slider stands on. */
+    var intro by mutableIntStateOf(0)
+        private set
+
+    /** Where the headline ends, below and at the right, and how tall a line of it is. The phone and the small toys stand clear of it. */
+    fun headline(bottom: Float, right: Float, line: Float) {
+        told.set("headlineBottom", bottom / density)
+        told.set("headlineRight", right / density)
+        told.set("headlineLine", line / density)
+    }
+
+    fun intro(top: Float) {
+        intro = top.roundToInt()
+    }
+
+    fun step(index: Int, top: Float, height: Int) {
+        mids[index] = (top + height / 2f) / density
+        if (mids.all { it > 0f }) told.set("mids", mids.joinToString(",") { fixed(it, 1) })
+    }
+}
+
+/** The first screen: the headline, who I am, and where to go. */
+@Composable
+private fun Hero(page: ToyPageState, profile: Profile, sizes: OpeningSizes, places: OpeningPlaces) {
+    val m = sizes.m
+    val headline = LocalToyType.current.big.copy(
+        color = LocalGround.current.ink,
+        fontSize = sizes.headline.sp,
+        lineHeight = 0.93.em,
+        letterSpacing = (-0.035).em,
+    )
+    // What is placed in the column is measured from under its padding.
+    val top = with(LocalDensity.current) { sizes.heroTop.dp.toPx() }
+    // The phone stands under the words' real height, not the one rounded to pixels.
+    val line = with(LocalDensity.current) { headline.fontSize.toPx() } * headline.lineHeight.value
+    val tall = line * ToyCopy.Headline.lines().size
+    val measurer = rememberTextMeasurer()
+    val right = with(LocalDensity.current) { (m.inset - (sizes.headline * Outdent).dp).toPx() } +
+        remember(measurer, headline) { measurer.measure(ToyCopy.Headline, headline, softWrap = false).size.width }
+    val column = if (m.sheets) Modifier else Modifier.widthIn(max = 1400.dp).padding(horizontal = m.gutter)
+    Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
+        Column(
+            column
+                .fillMaxWidth()
+                .heightIn(min = sizes.heroHeight.dp)
+                .padding(top = sizes.heroTop.dp, bottom = sizes.heroFoot.dp),
+            Arrangement.SpaceBetween,
+        ) {
+            WordsBehind(
+                page.stage,
+                Scene,
+                "headline",
+                ToyCopy.Headline,
+                headline,
+                Modifier
+                    .onPlaced { places.headline(top + it.positionInParent().y + tall, right, line) }
+                    .padding(start = if (m.sheets) m.gutter else 0.dp)
+                    .outdent(sizes.headline)
+                    .outlined(words = true)
+                    .fillMaxWidth(),
+            )
+            Intro(page, profile, m, Modifier.padding(top = sizes.heroGap.dp).onPlaced { places.intro(top + it.positionInParent().y) })
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Intro(page: ToyPageState, profile: Profile, m: ToyMetrics, modifier: Modifier) {
+    val type = LocalToyType.current
+    val ground = LocalGround.current
+    val uriHandler = LocalUriHandler.current
+    val width = when {
+        m.sheets -> Modifier.fillMaxWidth()
+        m.sideways -> Modifier.widthIn(max = (m.width * 0.44f).dp)
+        else -> Modifier.widthIn(max = 480.dp)
+    }
+    val gap = if (m.sheets) 14f else if (m.sideways) 6f else 22f
+    Column(modifier.then(width).then(if (m.sheets) Modifier.sheet().padding(horizontal = m.gutter).padding(top = 30.dp, bottom = 34.dp) else Modifier).outlined()) {
+        val lead = when {
+            m.sheets -> type.lead.copy(fontSize = 17.sp)
+            m.sideways -> type.lead.copy(fontSize = 15.sp, lineHeight = 1.32.em)
+            else -> type.lead
+        }
+        ToyText(ToyCopy.Intro, lead, maxCh = 56f)
+        val height = if (m.sideways) 44.dp else 48.dp
+        val sides = if (m.sideways) 18.dp else 22.dp
+        FlowRow(
+            Modifier.padding(top = gap.dp, bottom = (gap + 6f).dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val outline = Modifier.outlined(corner = 16.dp)
+            ToyKey(ToyCopy.SeeApps, { page.open(ToySection.Apps) }, outline, minHeight = height, sides = sides)
+            profile.resumeUrl?.let { url ->
+                ToyKey(
+                    ToyCopy.Resume,
+                    { runCatching { uriHandler.openUri(url) } },
+                    outline,
+                    plastic = if (m.sheets) Plastic.Pale else Plastic.White,
+                    minHeight = height,
+                    sides = sides,
+                )
+            }
+        }
+        val now = type.small.copy(color = if (m.sheets) Toy.Slate else ground.soft, fontWeight = FontWeight.SemiBold)
+        if (m.sideways) {
+            ToyText(ToyCopy.now(profile), now.copy(fontSize = 14.sp, lineHeight = 1.35.em), Modifier.widthIn(max = (m.width * 0.36f).dp), balance = true)
+        } else {
+            ToyText(ToyCopy.now(profile), now)
+        }
+    }
+}
+
+/** The room the wide face has at the left of its letters, in em. */
+private const val Outdent = 0.04f
+
+/** Moves words of [size] out by that room, so their stems line up with the text below. */
+private fun Modifier.outdent(size: Float): Modifier = layout { measurable, constraints ->
+    val out = (size * Outdent).dp.roundToPx()
+    val words = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + out))
+    layout(words.width - out, words.height) { words.place(-out, 0) }
+}
+
+/** White, with round top corners and a handle: the words' bottom sheet on a phone. The 3D passes behind it. */
+private fun Modifier.sheet(): Modifier = background(Toy.White, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).drawBehind {
+    val handle = Size(44.dp.toPx(), 5.dp.toPx())
+    drawRoundRect(Toy.Putty, Offset((size.width - handle.width) / 2, 12.dp.toPx()), handle, CornerRadius(3.dp.toPx()))
+}
+
+/** One layer's words, passing over the scene. [onPlaced] is told its top, in the chapter, and its height. */
+@Composable
+private fun ColumnScope.PassingStep(step: StackStep, first: Boolean, sizes: OpeningSizes, onPlaced: (top: Float, height: Int) -> Unit) {
+    val m = sizes.m
+    Column(
+        Modifier
+            .align(Alignment.CenterHorizontally)
+            .then(if (m.sheets) Modifier else Modifier.widthIn(max = 1400.dp).padding(horizontal = m.gutter))
+            .fillMaxWidth()
+            .heightIn(min = sizes.stepHeight.dp)
+            .onPlaced { onPlaced(it.positionInParent().y, it.size.height) },
+        if (m.sheets) Arrangement.Bottom else Arrangement.Center,
+    ) {
+        val sheet = if (m.sheets) {
+            Modifier.fillMaxWidth().sheet().heightIn(min = 216.dp).padding(horizontal = m.gutter).padding(top = 30.dp, bottom = 44.dp)
+        } else {
+            Modifier.widthIn(max = minOf(500f, m.width * 0.4f).dp)
+        }
+        StepWords(step, first, sizes, sheet)
+    }
+}
+
+/** The five layers when there is no phone to show them on: the first across the page, the rest in columns. */
+@Composable
+private fun ColumnScope.StepList(steps: List<StackStep>, sizes: OpeningSizes) {
+    val m = sizes.m
+    val room = minOf(m.width, 1400f) - m.gutter.value * 2
+    val columns = columnsIn(room, least = 300f, gap = 40f)
+    Column(
+        Modifier.align(Alignment.CenterHorizontally).widthIn(max = 1400.dp).fillMaxWidth()
+            .padding(start = m.gutter, end = m.gutter, top = 28.dp, bottom = 100.dp),
+        Arrangement.spacedBy(44.dp),
+    ) {
+        StepWords(steps.first(), first = true, sizes)
+        for (row in steps.drop(1).chunked(columns)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Bottom) {
+                for (step in row) StepWords(step, first = false, sizes, Modifier.weight(1f))
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** How many columns at [least] so wide fit in [room], as CSS's `repeat(auto-fit, minmax(…, 1fr))` counts them. */
+internal fun columnsIn(room: Float, least: Float, gap: Float): Int = ((room + gap) / (least + gap)).toInt().coerceAtLeast(1)
+
+@Composable
+private fun StepWords(step: StackStep, first: Boolean, sizes: OpeningSizes, modifier: Modifier = Modifier) {
+    val m = sizes.m
+    val type = LocalToyType.current
+    Column(modifier.outlined(), Arrangement.spacedBy(sizes.stepGap.dp)) {
+        if (first) {
+            val which = type.lead.copy(fontWeight = FontWeight.Bold, lineHeight = 1.3.em)
+            ToyText(
+                ToyCopy.StackIntro,
+                if (m.sheets) which.copy(fontSize = 17.sp) else if (m.sideways) which.copy(fontSize = 16.sp) else which,
+                Modifier.padding(bottom = if (m.sheets) 8.dp else if (m.sideways) 2.dp else 10.dp),
+                balance = true,
+                maxCh = if (m.sheets) null else 27f,
+            )
+        }
+        ToyText(
+            step.name,
+            type.h2.copy(fontSize = sizes.stepName.sp),
+            Modifier.outdent(sizes.stepName),
+            heading = true,
+            balance = true,
+        )
+        ToyText(step.made, type.h3, heading = true, balance = true)
+        ToyText(step.note, if (m.sheets) type.lead.copy(fontSize = 17.sp) else type.lead, maxCh = if (m.sheets) 44f else 26f)
+    }
+}
+
+/** The window onto the phone. It stays in the browser's window while the chapter passes, with the slider on it. */
+@Composable
+private fun BoxScope.PhoneWindow(page: ToyPageState, phone: PhoneState, sizes: OpeningSizes, places: OpeningPlaces) {
+    val m = sizes.m
+    val height = with(LocalDensity.current) { m.height.dp.roundToPx() }
+    var held by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .matchParentSize()
+            .pinned(page, ToySection.Top, height)
+            .graphicsLayer()
+            .stageWindow(page.stage, Scene)
+            .testTag(SceneTag)
+            .pointerHoverIcon(PointerIcon(if (held) "grabbing" else phone.cursor))
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) held = awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed } }
+            }
+            .scenePointer(page.stage, Scene),
+    ) {
+        SceneLabel(ToyCopy.PhoneScene)
+        // The slider belongs to the phone: until that is there, there is nothing to pull.
+        if (page.stage.status(Scene) == SceneStatus.Ready) {
+            val fade = remember { Animatable(1f) }
+            val reduced = LocalReducedMotion.current
+            // As in the draft it goes at once, and fades in when it comes back.
+            LaunchedEffect(phone.past) { if (phone.past) fade.snapTo(0f) else if (reduced) fade.snapTo(1f) else fade.animateTo(1f, tween(300, easing = CssEase)) }
+            if (!phone.past) {
+                val place = if (m.sheets) {
+                    Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -((height - places.intro).coerceAtLeast(0) + sizes.sliderFoot.dp.roundToPx())) }
+                } else {
+                    Modifier.align(Alignment.BottomEnd).padding(end = sizes.sliderSide.dp, bottom = sizes.sliderFoot.dp)
+                }
+                val held = Modifier.onFocusChanged { phone.hold(PhoneState.Control.Slider, it.hasFocus) }
+                PullSlider({ phone.pull }, phone::pullTo, place.then(held).graphicsLayer { alpha = fade.value })
+            }
+            phone.dialog.forEachIndexed { i, at ->
+                val (label, answer) = ToyCopy.Dialog[i]
+                val held = Modifier.onFocusChanged { phone.hold(PhoneState.Control.Dialog, it.isFocused) }
+                SceneKey(label, corner = 10.dp, { page.stage.set(Scene, "answer", answer) }, held.placed { at })
+            }
+        }
+        HiddenPip(page, ToySection.Top)
+    }
+}

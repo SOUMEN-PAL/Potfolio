@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 """Cuts the page's fonts down to the characters a Latin-script page can use.
 
-The full fonts (fonts/inter_tight_*.ttf) carry about 2,500 characters each, Cyrillic, Greek and
-Vietnamese included, and the browser has to download all four weights before the page can draw.
-This keeps the ranges below and writes the result where Compose loads the fonts from
-(shared/src/commonMain/composeResources/font/). Layout features HarfBuzz turns on by default
-(kerning, ligatures, contextual alternates) are kept, so text shapes exactly as before.
+The browser has to download them before the page can draw. This keeps the ranges below and writes
+the result where Compose loads the fonts from (shared/src/commonMain/composeResources/font/). Layout
+features HarfBuzz turns on by default (kerning, ligatures, contextual alternates) are kept, so text
+shapes exactly as with the full fonts, which are in fonts/.
 
-IBM Plex Mono stays whole: its licence reserves the name "Plex" for unmodified copies.
-
-The manga look's fonts are cut the same way: Ma Shan Zheng (brush titles) and Shippori Mincho
-(captions and smaller titles), both SIL OFL 1.1 with no reserved names. Their full files are
-Chinese and Japanese fonts of 6 to 9 MB each, so they are not kept in git: MANGA_SOURCES says
-where to download them into fonts/ before running this script.
+They are Special Gothic, Special Gothic Expanded One and Spline Sans Mono, all SIL OFL 1.1 with no
+reserved names (fonts/licences/). Special Gothic and Spline Sans Mono are variable fonts, one file
+for every weight; Special Gothic's width is fixed at normal.
 
 usage: python3 scripts/subset-fonts.py           writes the subsets (needs fontTools: pip install fonttools)
+       python3 scripts/subset-fonts.py NAME.ttf  writes only the ones named
        python3 scripts/subset-fonts.py --check   only checks that every character in the Kotlin
                                                  sources is in RANGES (no dependencies; deploy.sh runs it)
 """
 import glob
+import io
 import os
 import sys
 import unicodedata
@@ -27,13 +25,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, 'fonts')
 TARGET = os.path.join(ROOT, 'shared', 'src', 'commonMain', 'composeResources', 'font')
 KOTLIN = os.path.join(ROOT, 'shared', 'src', '*Main', 'kotlin', '**', '*.kt')
-
-# The manga fonts' full files, from Google Fonts' repository; fonts/ keeps them out of git.
-MANGA_SOURCES = {
-    'ma_shan_zheng_regular.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf',
-    'shippori_mincho_medium.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-Medium.ttf',
-    'shippori_mincho_extrabold.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-ExtraBold.ttf',
-}
 
 # Wide enough for names and words with accents; add a range here before writing in another script.
 RANGES = [
@@ -49,6 +40,13 @@ RANGES = [
     (0x2200, 0x22FF),  # Mathematical Operators: − ≈ ≠ ≤ ≥
     (0x25A0, 0x25FF),  # Geometric Shapes: ● ◐ ▲
 ]
+
+# The fonts, and the range each axis of a variable one is cut down to.
+FONTS = {
+    'special_gothic.ttf': {'wdth': 100},
+    'special_gothic_expanded_one.ttf': {},
+    'spline_sans_mono.ttf': {'wght': (400, 700)},
+}
 
 
 def in_ranges(code_point):
@@ -68,19 +66,16 @@ def check_sources():
     return not missing
 
 
-def subset():
+def subset(only):
     from fontTools import subset as ft
     from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
 
     unicodes = [cp for low, high in RANGES for cp in range(low, high + 1)]
-    sources = sorted(glob.glob(os.path.join(SOURCE, 'inter_tight_*.ttf')))
-    for name, url in MANGA_SOURCES.items():
-        path = os.path.join(SOURCE, name)
-        if os.path.exists(path):
-            sources.append(path)
-        else:
-            print(f'{name}: not in fonts/, kept as it is (download it from {url})', file=sys.stderr)
-    for source in sources:
+    for name, axes in FONTS.items():
+        if only and name not in only:
+            continue
+        source = os.path.join(SOURCE, name)
         options = ft.Options()
         options.name_IDs = ['*']           # keep copyright, licence and names as they are
         options.name_languages = ['*']
@@ -90,9 +85,15 @@ def subset():
         subsetter = ft.Subsetter(options)
         subsetter.populate(unicodes=unicodes)
         subsetter.subset(font)
-        target = os.path.join(TARGET, os.path.basename(source))
+        if axes:
+            # Read back from its own bytes: the subsetter leaves tables half-loaded, which the instancer can't take.
+            cut = io.BytesIO()
+            font.save(cut)
+            cut.seek(0)
+            font = instancer.instantiateVariableFont(TTFont(cut), axes)
+        target = os.path.join(TARGET, name)
         font.save(target)
-        print(f'{os.path.basename(source)}: {os.path.getsize(source) // 1024} KB -> {os.path.getsize(target) // 1024} KB, '
+        print(f'{name}: {os.path.getsize(source) // 1024} KB -> {os.path.getsize(target) // 1024} KB, '
               f'{len(font.getBestCmap())} characters')
 
 
@@ -100,4 +101,4 @@ if __name__ == '__main__':
     if not check_sources():
         sys.exit(1)
     if '--check' not in sys.argv:
-        subset()
+        subset(only=sys.argv[1:])

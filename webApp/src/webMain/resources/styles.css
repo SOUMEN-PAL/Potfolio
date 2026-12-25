@@ -4,36 +4,43 @@ html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
-    /* Same paper as the Compose page, so there is no white flash while it loads. */
-    background: #F4F6F8;
-    color: #0F2A47;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    color: #17181C;
+    /* The hidden copy of the page is set in this. In the browser's own face that takes longer, and the first paint waits. */
+    font-family: system-ui, sans-serif;
 }
+
+/*
+ * The ground of the opening, so there is no white flash while the page loads. Safari on an iPhone paints what is behind its own
+ * bars in the page's background, so stage/host.js keeps this in the colour of the chapter. <body> has none: the loading screen
+ * gives it its own for as long as it is there.
+ *
+ * Safari only goes by it while nothing on the page is position: fixed. From such an element it takes the first colour it sees, and
+ * keeps that when the element is long gone. The page is as large as the window and never scrolls, so absolute is the same.
+ */
+html { background: #FF5A36; }
 
 /* The Compose viewport; it sizes its canvas to this element. */
 #app {
-    position: fixed;
+    position: absolute;
     inset: 0;
+    /* The whole page is one canvas: a phone's browser would flash all of it blue at every tap. */
+    -webkit-tap-highlight-color: transparent;
 }
 
-/* ---- Loading sheet ------------------------------------------------------------------ */
+/* ---- Loading screen ------------------------------------------------------------------ */
 
+/*
+ * A white key that hops, for when the loading screen in loader/ can't be had. Otherwise that one covers it.
+ * Only its transform animates, which the browser can run while the app's start-up holds the main thread.
+ */
 .loader {
-    --ink: #0F2A47;
-    --red: #C4410F;
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 10;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 18px;
-    background-color: #F4F6F8;
-    background-image:
-        linear-gradient(rgba(15, 42, 71, 0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(15, 42, 71, 0.06) 1px, transparent 1px);
-    background-size: 24px 24px;
+    background: #FF5A36;
     transition: opacity 0.5s ease;
 }
 
@@ -44,69 +51,28 @@ html, body {
 
 .loader p {
     margin: 0;
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #3D5A78;
+    padding: 12px 22px;
+    border-radius: 16px;
+    background: #FFFFFF;
+    box-shadow: 0 6px #C9CAC8;
+    font: 700 16px/1.5 system-ui, sans-serif;
+    animation: loader-hop 0.5s cubic-bezier(0.2, 0.6, 0.4, 1) infinite alternate;
 }
 
-/*
- * The drawing sheet, 240 × 170 drawing units. index.html fills it with strokes and animates
- * only their transform and opacity, which the browser can run off the main thread.
- */
-.sheet {
-    position: relative;
-    width: min(240px, 70vw);
-    aspect-ratio: 240 / 170;
+@keyframes loader-hop {
+    to { transform: translateY(-14px); }
 }
 
-.sheet i {
-    position: absolute;
-    display: block;
-    background: var(--ink);
-    will-change: transform, opacity;
-}
-
-.sheet i.red { background: var(--red); }
-
-.sheet i.ring {
-    box-sizing: border-box;
-    aspect-ratio: 1;
-    background: none;
-    border: 1px solid var(--red);
-    border-radius: 50%;
-}
-
-.sheet i.dash {
-    box-sizing: border-box;
-    background: none;
-    border: 1px dashed var(--ink);
-}
-
-/* ---- Dark sheet: only once the visitor picks it with the switch ----------------------- */
-
-:root[data-theme="dark"] body,
-:root[data-theme="dark"] .loader { background-color: #1E1F21; color: #C9CACC; }
-:root[data-theme="dark"] .loader {
-    --ink: #C9CACC;
-    --red: #D9BC4C;
-    background-image:
-        linear-gradient(rgba(201, 202, 204, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(201, 202, 204, 0.05) 1px, transparent 1px);
-}
-:root[data-theme="dark"] .loader p { color: #909296; }
-
-/* Reduced motion: index.html leaves the strokes still, fully drawn; no fade either. */
 @media (prefers-reduced-motion: reduce) {
     .loader { transition: none; }
+    .loader p { animation: none; }
 }
 
 /* ---- The page as plain HTML (production builds) -------------------------------------- */
 
 /*
  * Generated from Portfolio.kt for search engines and link previews, which can't read the canvas.
- * Out of sight, the way screen-reader-only text is hidden; index.html's <noscript> styles show it
- * as a plain column when nothing else can draw.
+ * Out of sight, the way screen-reader-only text is hidden.
  */
 .static-copy {
     position: absolute;
@@ -118,4 +84,145 @@ html, body {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+}
+
+/*
+ * The same page for a browser that can't draw it: without JavaScript or WebGL, or when the app's .wasm
+ * didn't arrive. index.html has "plain" on the root then. A column of text in the page's own faces, on
+ * its grounds, one lying over the other.
+ */
+:root.plain,
+:root.plain body { height: auto; overflow: visible; }
+:root.plain #stage,
+:root.plain #app { display: none; }
+
+:root.plain .static-copy {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.plain :is(.static-copy, .no-js) { font: 17px/1.5 "Special Gothic", system-ui, sans-serif; }
+.plain :is(.static-copy, .no-js) a { color: inherit; text-underline-offset: 0.18em; }
+
+/* Every part goes from edge to edge, with its words in one column. */
+.plain .static-copy > * { padding: 36px max(20px, calc(50% - 22rem)); }
+.plain .no-js { margin: 0; padding: 36px max(20px, calc(50% - 22rem)) 0; }
+.plain .static-copy :is(h1, h2) { margin: 0.2em 0 0.5em; font-family: "Special Gothic Expanded One", "Arial Black", sans-serif; font-weight: 400; font-size: clamp(34px, 5.4vw, 64px); line-height: 1; letter-spacing: -0.02em; }
+.plain .static-copy > header h2 { margin-top: 1.4em; }
+.plain .static-copy h3 { margin: 2em 0 0.5em; font-size: 24px; line-height: 1.2; }
+.plain .static-copy :is(h4, h5) { margin: 1.6em 0 0.4em; font-size: 18px; line-height: 1.3; }
+.plain .static-copy :is(p, ul, ol, blockquote, pre) { margin: 0 0 1em; }
+.plain .static-copy li { margin-bottom: 0.4em; }
+.plain .static-copy small { font-size: 15px; opacity: 0.75; }
+.plain .static-copy blockquote { padding-left: 18px; border-left: 4px solid; }
+.plain .static-copy pre { padding: 16px 18px; overflow-x: auto; border-radius: 16px; background: #17181C; color: #FFFFFF; font-size: 14px; }
+.plain .static-copy :is(pre, code) { font-family: "Spline Sans Mono", ui-monospace, monospace; }
+.plain .static-copy nav ol { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.plain .static-copy nav li { margin: 0; }
+.plain .static-copy nav a { display: block; padding: 12px 18px; border-radius: 16px; background: #17181C; color: #FFFFFF; font-weight: 700; text-decoration: none; }
+
+.plain .static-copy :is(nav, section) { padding-bottom: 76px; }
+.plain .static-copy nav { padding-top: 0; }
+.plain .static-copy section { margin-top: -40px; padding-top: 56px; border-radius: 40px 40px 0 0; background: #F5F5F1; }
+.plain .static-copy section:nth-of-type(4n + 1) { background: #BFE0FF; }
+.plain .static-copy section:nth-of-type(4n + 2) { background: #FFC42E; }
+.plain .static-copy section:nth-of-type(4n + 3) { background: #FFB5CC; }
+.plain .static-copy section:nth-of-type(4n) { background: #CDBDFF; }
+.plain .static-copy > footer { margin-top: -40px; border-radius: 40px 40px 0 0; background: #17181C; color: #FFFFFF; }
+.plain .static-copy > footer p { margin: 0; }
+
+/* ---- 3D stage ------------------------------------------------------------------------ */
+
+/*
+ * What stage/host.js and stage/engine.js put under the page: each chapter's ground with the words
+ * on it, the 3D canvas, then the name tags. It fills the window and nothing in it can scroll it.
+ */
+#stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    overflow: clip;
+    contain: strict;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+}
+
+#stage .grounds,
+#stage .layer {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+}
+
+#stage canvas,
+#stage .ground,
+#stage .panel,
+#stage .words,
+#stage .tags,
+#stage .tag,
+#stage .tick {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+#stage canvas { display: block; }
+#stage .ground,
+#stage .tags { overflow: hidden; overflow: clip; }
+#stage .tick { width: 1px; height: 1px; visibility: hidden; }
+#stage .panel { z-index: -1; }
+
+/* As Compose lays the same words out; host.js makes up for the one difference. */
+#stage .words {
+    font-family: "Special Gothic Expanded One", "Arial Black", sans-serif;
+    font-weight: 400;
+    white-space: pre;
+}
+
+#stage .tag {
+    padding: 7px 14px;
+    border-radius: 12px;
+    background: #17181C;
+    color: #fff;
+    font: 700 15px/1.5 "Special Gothic", system-ui, sans-serif;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s, background 0.3s, color 0.3s;
+    will-change: transform;
+}
+
+#stage .tags.apart .tag { opacity: 1; }
+#stage .tag.is-on { background: #fff; color: #17181C; }
+
+@media (prefers-reduced-motion: reduce) {
+    #stage .tag { transition: none; }
+}
+
+/* The files Compose loads (toys/ToyTheme.kt). Nothing is fetched until the stage uses them. */
+@font-face {
+    font-family: "Special Gothic";
+    font-weight: 400 700;
+    src: url("composeResources/potfolio.shared.generated.resources/font/special_gothic.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Special Gothic Expanded One";
+    font-weight: 400;
+    src: url("composeResources/potfolio.shared.generated.resources/font/special_gothic_expanded_one.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Spline Sans Mono";
+    font-weight: 400 700;
+    src: url("composeResources/potfolio.shared.generated.resources/font/spline_sans_mono.ttf") format("truetype");
 }
