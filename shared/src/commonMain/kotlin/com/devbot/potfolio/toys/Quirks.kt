@@ -1,8 +1,14 @@
 package com.devbot.potfolio.toys
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +21,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,26 +38,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -397,61 +407,163 @@ private const val GapForWords = 270f
 /** Where a line [width] wide starts to hang under Pip, whose key is at [pip], and still be [edge] in from the [window]'s sides. */
 internal fun toastLeft(pip: Int, width: Int, window: Int, edge: Int): Int = maxOf(edge, minOf(pip, window - width - edge))
 
-/** Android's hidden settings page, for whoever tapped Pip seven times. On a phone it is a sheet at the window's foot. */
+/**
+ * Android's hidden settings page, for whoever tapped Pip seven times. On a phone it is a sheet that comes up from the window's
+ * foot and is swiped down again by its head; elsewhere it hangs under the nav.
+ *
+ * Each part that moves by itself has a layer of its own: the shadow, which would be blurred anew for every frame of a scroll,
+ * the panel, and the list, whose scroll then only moves it.
+ */
 @Composable
 internal fun BoxScope.DeveloperOptions(quirks: Quirks, onOpen: (ToySection) -> Unit, onClose: () -> Unit) {
     val m = LocalToyMetrics.current
-    val type = LocalToyType.current
-    val close = remember { FocusRequester() }
-    LaunchedEffect(Unit) { close.requestFocus() }
+    val open = quirks.panelOpen
+    // How far it is from its place, as a part of its height: at 1 it is out of the window, and its shadow with it.
+    val away = remember { Animatable(1f) }
+    val move = timed<Float>(if (open) 340 else 200, if (open) SheetComes else CssEase)
+    // Not from away to away: that would make the panel for a moment as the page loads, and its key would take the keyboard along.
+    LaunchedEffect(open) { if (open || away.value < 1f) away.animateTo(if (open) 0f else 1f, move) }
+    val gone by remember { derivedStateOf { away.value >= 1f } }
+    if (!open && gone) return
+
     val shape = if (m.small) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
+    val shadow = if (m.small) {
+        Shadow(60.dp, Color.Black.copy(alpha = 0.3f), offset = DpOffset(0.dp, (-20).dp))
+    } else {
+        Shadow(60.dp, Color.Black.copy(alpha = 0.28f), offset = DpOffset(0.dp, 30.dp))
+    }
     val place = if (m.small) {
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = (m.height * 0.72f).dp)
-            .dropShadow(shape, Shadow(60.dp, Color.Black.copy(alpha = 0.3f), offset = DpOffset(0.dp, (-20).dp)))
+            .graphicsLayer { translationY = away.value.coerceAtLeast(0f) * (size.height + ShadowReach.dp.toPx()) }
     } else {
         Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = m.inset)
             .width(minOf(400f, m.width - m.gutter.value * 2).dp).heightIn(max = (m.height - 100f).dp)
-            .dropShadow(shape, Shadow(60.dp, Color.Black.copy(alpha = 0.28f), offset = DpOffset(0.dp, 30.dp)))
-            .dropShadow(shape, Shadow(0.dp, Toy.Putty, offset = DpOffset(0.dp, 8.dp)))
     }
-    Column(
-        place
-            .background(Toy.White, shape)
-            .clip(shape)
-            // Nothing behind the panel is pressed through it: listening is enough to take the pointer from there.
-            .pointerInput(Unit) {}
-            .semantics { paneTitle = ToyCopy.Developer }
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            BasicText(
-                ToyCopy.Developer,
-                Modifier.weight(1f, fill = false).semantics { heading() },
-                type.h2.copy(fontSize = 22.sp, lineHeight = 1.1.em),
-            )
-            ToyKey(
-                ToyCopy.Close,
-                onClose,
-                Modifier.padding(start = 12.dp).focusRequester(close),
-                Plastic.Pale,
-                type.key.copy(fontSize = 15.sp),
-                minHeight = 44.dp,
-                sides = 16.dp,
-            )
+    // Around all of the window, or the shadow and the side, which reach out of the panel, would be cut off while it fades.
+    val comes = Modifier.graphicsLayer {
+        alpha = 1 - away.value.coerceIn(0f, 1f)
+        translationY = away.value * -16.dp.toPx()
+    }
+    Box(if (m.small) Modifier.fillMaxSize() else Modifier.fillMaxSize().then(comes)) {
+        Box(place) {
+            Spacer(Modifier.matchParentSize().graphicsLayer().softShadow(shape, shadow))
+            // The panel's side, as a key has one.
+            if (!m.small) Spacer(Modifier.matchParentSize().offset(y = 8.dp).background(Toy.Putty, shape))
+            Column(
+                Modifier
+                    .graphicsLayer {
+                        this.shape = shape
+                        clip = true
+                    }
+                    .background(Toy.White)
+                    // Nothing behind the panel is pressed through it: listening is enough to take the pointer from there.
+                    .pointerInput(Unit) {}
+                    .semantics { paneTitle = ToyCopy.Developer },
+            ) {
+                val list = rememberScrollState()
+                PanelHead(open, onClose, if (m.small) Modifier.swipedDown(away, open, onClose) else Modifier, scrolled = { list.value })
+                Box(Modifier.weight(1f, fill = false)) {
+                    Column(Modifier.verticalScroll(list).padding(start = 22.dp, end = 22.dp, bottom = 22.dp)) { PanelList(quirks, onOpen) }
+                    Spacer(Modifier.matchParentSize().moreBelow(list))
+                }
+            }
         }
-        Option(ToyCopy.Bounds, quirks.bounds, quirks::showBounds)
-        Option(ToyCopy.Pointer, quirks.pointer, quirks::showPointer)
-        Option(ToyCopy.Bars, quirks.bars, quirks::showBars)
-        TimeScale(quirks)
-        val places = type.h3.copy(fontSize = 17.sp)
-        BasicText(
-            ToyCopy.HidingPlaces,
-            Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() }.evenLeading(places),
-            places,
-        )
-        for (section in ToySection.entries) HidingPlace(section, found = section in quirks.found, onClick = { onOpen(section) })
     }
+}
+
+/** While there is more of the [list] below, its end shows through. */
+private fun Modifier.moreBelow(list: ScrollState): Modifier = drawBehind {
+    val fade = 40.dp.toPx()
+    val left = (list.maxValue - list.value).toFloat()
+    if (left <= 0f) return@drawBehind
+    val top = size.height - fade
+    val veil = Brush.verticalGradient(listOf(Toy.White.copy(alpha = 0f), Toy.White), top, size.height)
+    drawRect(veil, Offset(0f, top), Size(size.width, fade), alpha = (left / fade).coerceAtMost(1f))
+}
+
+/** How far the shadow of the sheet reaches over its edge, in dp. */
+private const val ShadowReach = 80f
+
+/** Quick at first, then it settles, as a sheet does that was let go of. */
+private val SheetComes = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/** The panel's title and the key that closes it. They stay while the list goes by under them, and then have an edge. */
+@Composable
+private fun PanelHead(open: Boolean, onClose: () -> Unit, modifier: Modifier, scrolled: () -> Int) {
+    val m = LocalToyMetrics.current
+    val type = LocalToyType.current
+    val close = remember { FocusRequester() }
+    // Also when it is opened again before it was gone.
+    LaunchedEffect(open) { if (open) close.requestFocus() }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .drawBehind {
+                if (m.small) {
+                    val handle = Size(40.dp.toPx(), 5.dp.toPx())
+                    drawRoundRect(Toy.Putty, Offset((size.width - handle.width) / 2, 9.dp.toPx()), handle, CornerRadius(handle.height / 2))
+                }
+                val line = 1.dp.toPx()
+                drawRect(Toy.Putty, Offset(0f, size.height - line), Size(size.width, line), alpha = (scrolled() / 16.dp.toPx()).coerceAtMost(1f))
+            }
+            .padding(start = 22.dp, end = 22.dp, top = if (m.small) 26.dp else 22.dp, bottom = 16.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        BasicText(
+            ToyCopy.Developer,
+            Modifier.weight(1f, fill = false).semantics { heading() },
+            type.h2.copy(fontSize = 22.sp, lineHeight = 1.1.em),
+        )
+        ToyKey(
+            ToyCopy.Close,
+            onClose,
+            Modifier.padding(start = 12.dp).focusRequester(close),
+            Plastic.Pale,
+            type.key.copy(fontSize = 15.sp),
+            minHeight = 44.dp,
+            sides = 16.dp,
+        )
+    }
+}
+
+@Composable
+private fun PanelList(quirks: Quirks, onOpen: (ToySection) -> Unit) {
+    Option(ToyCopy.Bounds, quirks.bounds, quirks::showBounds)
+    Option(ToyCopy.Pointer, quirks.pointer, quirks::showPointer)
+    Option(ToyCopy.Bars, quirks.bars, quirks::showBars)
+    TimeScale(quirks)
+    val places = LocalToyType.current.h3.copy(fontSize = 17.sp)
+    BasicText(
+        ToyCopy.HidingPlaces,
+        Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() }.evenLeading(places),
+        places,
+    )
+    for (section in ToySection.entries) HidingPlace(section, found = section in quirks.found, onClick = { onOpen(section) })
+}
+
+/** Follows a finger down, [away] from the panel's place, and closes it if it went far or fast enough. */
+@Composable
+private fun Modifier.swipedDown(away: Animatable<Float, AnimationVector1D>, open: Boolean, onClose: () -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val stays by rememberUpdatedState(open)
+    val density = LocalDensity.current
+    val panel = LocalToyMetrics.current.height * 0.72f + ShadowReach
+    val back = timed<Float>(280, SheetComes)
+    val drag = rememberDraggableState { by -> scope.launch { away.snapTo((away.value + by / (panel * density.density)).coerceAtLeast(0f)) } }
+    return draggable(
+        drag,
+        Orientation.Vertical,
+        // A hand on a panel that is leaving would hold it here, closed and in the way.
+        enabled = open,
+        onDragStopped = { speed ->
+            when {
+                !stays -> away.animateTo(1f, back)
+                away.value > 0.22f || (away.value > 0.02f && speed > 700 * density.density) -> onClose()
+                else -> away.animateTo(0f, back)
+            }
+        },
+    )
 }
 
 /** One developer option: its name, what it does, and its switch. The whole row turns it. */

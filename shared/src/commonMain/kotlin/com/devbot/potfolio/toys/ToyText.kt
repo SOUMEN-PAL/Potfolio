@@ -38,6 +38,8 @@ import kotlin.math.roundToInt
  * has only whole pixels to give, so one that knows the [room] better says so, in dp: half a pixel
  * can decide whether a word still fits.
  *
+ * What is [drawn] differently, such as somewhere else for a while, still has its place here for screen readers.
+ *
  * It breaks and draws its lines itself. BasicText can't balance them in a browser, and makes each a
  * whole number of pixels tall, so a long text would push all below it out of place.
  */
@@ -50,6 +52,7 @@ internal fun ToyText(
     balance: Boolean = false,
     maxCh: Float? = null,
     room: Float? = null,
+    drawn: Modifier = Modifier,
 ) {
     val place = LocalReadersPlace.current
     val measurer = rememberTextMeasurer()
@@ -62,9 +65,10 @@ internal fun ToyText(
                 this.text = AnnotatedString(text)
                 if (heading) heading()
             }
-            .outlined(words = true)
             .seenBy(place, text)
             .then(if (heading) Modifier.knownHeading(text) else Modifier)
+            .then(drawn)
+            .outlined(words = true)
             .layout { measurable, constraints ->
                 val wide = setting.width(room?.let { it * density } ?: constraints.maxWidth.toFloat())
                 val set = setting.lines(wide)

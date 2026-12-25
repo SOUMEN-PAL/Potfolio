@@ -74,8 +74,8 @@ internal data class PullShape(
     companion object {
         fun of(m: ToyMetrics): PullShape = when {
             m.sideways -> PullShape(236f, 44f, 14f, 16f, 7f, 54f, 36f, 5f, gap = 12f)
-            m.sheets && m.width < 560f && m.height <= 700f -> PullShape(264f, 44f, 12f, 16f, 4f, 46f, 30f, 3f, gap = 14f)
-            m.sheets -> PullShape(300f, 54f, 16f, 20f, 7f, 54f, 36f, 5f, gap = 14f)
+            m.short && m.width < 560f -> PullShape(264f, 44f, 12f, 16f, 4f, 46f, 30f, 3f, gap = 14f)
+            m.narrow -> PullShape(300f, 54f, 16f, 20f, 7f, 54f, 36f, 5f, gap = 14f)
             else -> PullShape(minOf(300f, m.width * 0.42f), 0f, 20f, 24f, 7f, 54f, 36f, 5f, stacked = true)
         }
     }

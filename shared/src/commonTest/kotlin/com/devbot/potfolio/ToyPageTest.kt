@@ -8,11 +8,14 @@ import com.devbot.potfolio.content.Me
 import com.devbot.potfolio.content.ToyCopy
 import com.devbot.potfolio.content.ToySection
 import com.devbot.potfolio.toys.BelowNav
+import com.devbot.potfolio.toys.OpeningPlaces
 import com.devbot.potfolio.toys.OpeningSizes
 import com.devbot.potfolio.toys.PullShape
 import com.devbot.potfolio.toys.Span
 import com.devbot.potfolio.toys.Spot
+import com.devbot.potfolio.toys.StepTrack
 import com.devbot.potfolio.toys.ToyMetrics
+import com.devbot.potfolio.toys.Way
 import com.devbot.potfolio.toys.balancedBreaks
 import com.devbot.potfolio.toys.bounceAt
 import com.devbot.potfolio.toys.chapterOf
@@ -29,8 +32,10 @@ import com.devbot.potfolio.toys.pinnedAt
 import com.devbot.potfolio.toys.pulledTo
 import com.devbot.potfolio.toys.rects
 import com.devbot.potfolio.toys.smoothMillis
+import com.devbot.potfolio.toys.spotBetween
 import com.devbot.potfolio.toys.spotsNear
 import com.devbot.potfolio.toys.toastLeft
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -228,7 +233,7 @@ class ToyPageTest {
     /** As the draft's media queries have it. */
     @Test
     fun theWindowDecidesTheLayout() {
-        fun layout(width: Float, height: Float) = ToyMetrics(width, height).let { it.sheets to it.sideways }
+        fun layout(width: Float, height: Float) = ToyMetrics(width, height).let { it.narrow to it.sideways }
         assertEquals(true to false, layout(390f, 844f))
         assertEquals(true to false, layout(559f, 400f))
         assertEquals(true to false, layout(900f, 501f))
@@ -260,6 +265,87 @@ class ToyPageTest {
         assertEquals(140f, headline(1920f, 1080f), 0.05f)
         assertEquals(49.14f, headline(390f, 844f), 0.05f)
         assertEquals(36.66f, headline(844f, 390f), 0.05f)
+    }
+
+    /** A phone 412 wide and 793 high, in dp. */
+    private val track = StepTrack(window = 793f, words = 480f, caption = 190f, layers = 5)
+
+    @Test
+    fun theWayThroughTheLayersIsCountedAsTheSceneCountsIt() {
+        assertEquals(0f, track.at(0f))
+        for (layer in 0..4) assertEquals(layer + 1f, track.at(track.rest(layer)), 0.001f)
+        // As stepAt in scenes/top.js: from the middles of the steps, which the page tells it.
+        val mids = List(5) { track.rest(it) + track.window / 2 }
+        val y = track.rest(2) + 100
+        assertEquals(3 + (y + track.window / 2 - mids[2]) / (mids[3] - mids[2]), track.at(y), 0.001f)
+    }
+
+    @Test
+    fun theFirstScreensWordsAreGoneBeforeTheLayersAreNamed() {
+        // In a low window they reach under its foot.
+        for (words in listOf(480f, 793f, 900f)) {
+            val track = StepTrack(window = 793f, words = words, caption = 190f, layers = 5)
+            // The sentence begins to come halfway to the first layer, where they are.
+            assertTrue(words - track.rest(0) / 2 < track.captionTop)
+            assertTrue(track.sentence > words)
+        }
+    }
+
+    @Test
+    fun whoTurnsThePhoneIsAtTheSameLayerAgain() {
+        val upright = OpeningPlaces(ToldStage(), density = 2f, window = 844f, steps = 5)
+        assertEquals(emptyList(), upright.rests())
+        upright.track(StepTrack(window = 1688f, words = 1200f, caption = 380f, layers = 5))
+        // On its side the layers pass by, each as tall as 0.7 of the window, under a first screen of its height.
+        val sideways = OpeningPlaces(ToldStage(), density = 2f, window = 390f, steps = 5)
+        for (i in 0..4) sideways.step(i, top = 780f + 546f * i, height = 546)
+        val from = upright.rests()
+        val to = sideways.rests()
+        assertEquals(7, from.size)
+        for (layer in 1..5) {
+            // Not only in the middle of a layer, also a little before and after it.
+            for (off in listOf(-60, 0, 60)) {
+                val spot = assertNotNull(spotBetween(ToySection.Top, from, from[layer] + off))
+                val there = spot.scroll(assertNotNull((spot.of as Way).span(to)), window = 780)
+                assertEquals(layer, to.indices.minBy { abs(to[it] - there) })
+                if (off == 0) assertEquals(to[layer], there)
+            }
+        }
+    }
+
+    @Test
+    fun wordsStandStillInTheWindowUntilTheNextChapterComes() {
+        val rest = track.rest(4)
+        assertEquals(0f, track.hold(rest, rest))
+        assertEquals(-120f, track.hold(rest, rest - 120))
+        assertEquals(track.height - track.window - rest, track.hold(rest, track.height))
+    }
+
+    @Test
+    fun pageDownStopsWhereANameIsWhole() {
+        for (n in 2..4) {
+            val at = track.at(n * assertNotNull(keyedScroll(Key.PageDown, shift = false, window = track.window, line = 40f)))
+            assertEquals(1, (0..4).count { track.away(it, at) == 0f }, "after $n")
+        }
+    }
+
+    @Test
+    fun oneThingAtATimeStandsUnderTheStack() {
+        for (n in 0..600) {
+            val at = n / 100f
+            val shown = (0..4).filter { abs(track.away(it, at)) < 0.5f }
+            assertTrue(shown.size + (if (abs(track.sentenceAway(at)) < 0.5f) 1 else 0) <= 1, "at $at")
+            if (at < 0.8f) assertTrue(shown.isEmpty())
+        }
+        for (layer in 0..4) assertEquals(0f, track.away(layer, layer + 1f))
+        assertEquals(0f, track.sentenceAway(track.at(track.sentence)), 0.001f)
+        // The last one stays, and goes with the page.
+        assertEquals(0f, track.away(4, 7f))
+    }
+
+    @Test
+    fun theIndexComesWithTheFirstLayer() {
+        assertEquals(listOf(-1, -1, 0, 0, 1, 4, 4), listOf(0f, 0.8f, 0.9f, 1.4f, 1.6f, 5f, 9f).map(track::layer))
     }
 
     @Test

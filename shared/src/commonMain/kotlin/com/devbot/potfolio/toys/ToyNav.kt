@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -84,8 +85,17 @@ internal fun ToyNav(page: ToyPageState, quirks: Quirks, name: String, pip: Focus
         Row(
             modifier
                 .fillMaxWidth()
-                // On phones and tablets big type would show in slices between the bars: a solid strip hides it.
-                .drawBehind { if (!wide) drawRect(colors.ground(), size = Size(size.width, 70.dp.toPx())) }
+                // On phones and tablets big type would show in slices between the bars: a solid strip hides it. In a narrow window,
+                // where the machines go by under it too, they fade out at its edge.
+                .drawBehind {
+                    if (wide) return@drawBehind
+                    val ground = colors.ground()
+                    val solid = (if (m.narrow) 62.dp else 70.dp).toPx()
+                    drawRect(ground, size = Size(size.width, solid))
+                    if (!m.narrow) return@drawBehind
+                    val edge = 76.dp.toPx()
+                    drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), solid, edge), Offset(0f, solid), Size(size.width, edge - solid))
+                }
                 .padding(start = m.inset, end = m.inset, top = 12.dp)
                 .height(48.dp),
         ) {

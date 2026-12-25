@@ -85,9 +85,10 @@ internal class ReadersPlace(private val page: ToyPageState) {
         // At the top of a chapter it is the chapter they came for.
         ToySection.entries.firstOrNull { section -> placeOf(section)?.let { abs(it.top - at) <= 1f } == true }
             ?.let { return listOf(Spot(it, through = 0f, down = 0f)) }
-        rests.forEach { (section, places) -> spotBetween(section, places(), at)?.let { return listOf(it) } }
+        val way = rests.firstNotNullOfOrNull { (section, places) -> spotBetween(section, places(), at) }
+        // Without 3D a chapter may have no such places any more. Then the words say it.
         val places = words.keys.mapNotNull { text -> placeOf(text)?.let { text to it } }
-        return spotsNear(places, at, page.scroll.viewportSize)
+        return listOfNotNull(way) + spotsNear(places, at, page.scroll.viewportSize)
     }
 
     private fun placeOf(of: Any): Span? {
