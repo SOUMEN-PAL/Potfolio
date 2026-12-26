@@ -482,7 +482,7 @@ export default async function (stage, K) {
   let started = !!was || reduced;
   if (want === OWN) { const s = sheets.pop(), p = blank(was ? tints[(sheetNo + 3) % 4] : undefined), text = wrote(), lines = p.write(text); s.put(p, OWN); s.whole(); s.roll(feedFor(lines.at(-1).y) + (text ? 0.98 : 0.5)); current = s; own = { s, p, shown: text, lines, wait: 0, idle: 9 }; holdFor(OPX); }
   else { const s = sheets.pop(), p = page(want); s.load(want); if (started) { s.whole(); s.roll(restFeed(p)); headTo = headX = -1.62; } else { s.roll(feedFor(p.lines[0].y)); fresh = s; } current = s; holdFor(p.px); }
-  K.kit.renderer?.initTexture(current.m.map); setBail(bailAt = bailTo); await stage.rest(); if (started) save();
+  K.kit.renderer?.initTexture(current.m.map); setBail(bailAt = bailTo); await stage.rest(); if (was) save(); // a new one would be the same again, and as long as none is kept there is clay for it
   stage.onEnter(() => { if (started) return; started = true; run(); });
   let fitted = false;
   stage.onSet((name, v) => {

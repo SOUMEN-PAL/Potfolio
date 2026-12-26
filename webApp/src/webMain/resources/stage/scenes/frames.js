@@ -52,7 +52,8 @@ export default async function (stage, K) {
   /** How it stood when it was taken down, if it was here before. */
   const kept = stage.get('kept') ? JSON.parse(stage.get('kept')) : null;
   // It starts with a late bar and the snail in the middle of the picture. FirstSlot in FramesChapter.kt is the same slot.
-  let name = stage.get('lane', 'before'), lane = lanes[name], shift = kept?.shift ?? 0, pos = kept?.pos ?? 34.55, playing = kept?.playing ?? !reduced, pace = playing ? SPEED : 0;
+  const START = 34.55, HOST = 28;
+  let name = stage.get('lane', 'before'), lane = lanes[name], shift = kept?.shift ?? 0, pos = kept?.pos ?? START, playing = kept?.playing ?? !reduced, pace = playing ? SPEED : 0;
   const told = kept?.told ?? { before: 0, after: 0 };    // how many of its lines the snail has said
   const content = (s) => mod(s + shift, N);
 
@@ -514,8 +515,11 @@ export default async function (stage, K) {
   };
   stage.onResize(() => { stale = true; });
   /* ---------- every frame ---------- */
+  let back = !!kept;
   stage.onFrame((dt, time) => {
     if (stale) { stale = false; lay(); }
+    // Unpainted clay stood here while the scene was away, and that is how it stands at first. A belt that runs goes on from there.
+    if (back && stage.clay) { back = false; if (playing && name === 'before') { pos = START; shift = 0; it.host = HOST; it.squash.x = 1; lastHead = Math.floor(pos); } }
     const { sx, sy } = stage.pointer; camera.position.set(base.x + sx * 0.5, base.y + sy * 0.28, base.z); camera.lookAt(aim); camera.updateMatrixWorld();
     hover.to = playing && (hovered !== null || (near1 && it.mode === 'ride')) ? 0.16 : 1; hover.step(dt); if ((idle += dt) > 0.08) vx = 0;
     if (stepping !== null) { pos = damp(pos, stepping, 9, dt); if (stepping - pos < 0.004) { pos = stepping; stepping = null; } }

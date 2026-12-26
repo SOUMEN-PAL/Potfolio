@@ -256,7 +256,7 @@ export default async function (stage, K) {
     if (blink !== shut || (drawAt < 0 && Math.hypot(ex - eyeX, ey - eyeY) > 0.05)) { eyeX = ex; eyeY = ey; shut = blink; drawAt = 0.04; home.redraw(); }
   }
 
-  let p = 0, open = 0, focus = -1, pan = 0;
+  let p = 0, open = 0, focus = -1, pan = 0, fresh = true;
   // The loader built this phone, so the page opens it. It drops into its place shut (in a narrow window it comes up from under the window's foot, clear of the words), with the loader's closed eyes on its screen;
   // he wakes, it springs apart, and the toys fly out from between the layers. Once in a visit, and only from the top of the page.
   const cover = document.getElementById('pl-loader') ?? document.getElementById('loader'), show = !arrived && !stage.reduced && stage.top > -stage.vh * 0.2, FALL = 0.32, WAKE = 0.7, POP = 1, OUT = pull / 100;
@@ -280,6 +280,8 @@ export default async function (stage, K) {
   }
   stage.onFrame((dt, t) => {
     if (stale) { stale = false; layout(stage.w, stage.h); }
+    // Whoever has seen it in clay finds the phone as it stood there, see scripts/unpainted. The toys fly out when the paint is on it.
+    const posed = fresh && stage.ready && !!stage.clay; if (stage.ready) fresh = false; if (posed) { if (enter < 9) settle(); open = 0.6; }
     const vh = stage.vh, y = -stage.top, end = stage.tall - vh; p = Math.max(0, stepAt(y, vh));
     const n = mids.length, into = smooth(narrow ? map(p, 0.3, 0.64) : map(p, 0.12, 0.85)), out = narrow ? 0 : smooth(map(y, end - vh * 0.3, end));
     // In a narrow window no layer comes out before the page has said what they are, with all their names beside them (see StepTrack in OpeningSteps.kt).
@@ -294,7 +296,7 @@ export default async function (stage, K) {
     const gapHero = narrow ? 0.4 : 0.46, gap = lerp(gapHero, narrow ? 0.5 : 0.66, into) * open, air = narrow ? 1.75 : 1.25, rest = narrow ? 0.52 : 1; let z = 0;
     const zs = layers.map((g, i) => { const h = g.userData.t; z -= h / 2; const at = z; z -= h / 2 + gap * (into > 0.5 && focus >= 0 ? (i === focus || i === focus - 1 ? air : rest) : 1); return at; }), mid = (zs[0] + zs[5]) / 2;
     layers.forEach((g, i) => {
-      depth[i] = damp(depth[i], zs[i] - mid * lerp(0.62, 1, into), 9, dt); slide[i] = damp(slide[i], i === focus ? 1 : 0, 7, dt);
+      depth[i] = damp(posed ? zs[i] - mid * lerp(0.62, 1, into) : depth[i], zs[i] - mid * lerp(0.62, 1, into), 9, dt); slide[i] = damp(slide[i], i === focus ? 1 : 0, 7, dt);
       g.position.set(-slide[i] * (narrow ? 0.16 : 0.34), -slide[i] * 0.2, depth[i]);
     });
     // At the top a whole turn looks like none, so none is remembered: the layers below lean by a part of this angle, and would come to rest showing their backs.

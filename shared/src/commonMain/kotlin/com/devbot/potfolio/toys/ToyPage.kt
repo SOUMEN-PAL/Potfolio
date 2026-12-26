@@ -90,8 +90,10 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
             val kept = keptPlace()
             if (kept >= 0f) page.jumpTo((kept * page.density).roundToInt()) else page.follow(address(), place, glide = false)
         }
-        // The loading screen hands its phone over to the opening, so it stays until that one is built. Not for long: the words are here.
-        withTimeoutOrNull(LoaderWaits) { snapshotFlow { stage.status(page.under.id) }.first { it != SceneStatus.Loading } }
+        // The loading screen stays until the 3D that the visitor came for is built. Not for long: the words are here. In a chapter
+        // unpainted toys stand in for it, but the opening takes the phone over from the loading screen, and that one is painted.
+        val met = withTimeoutOrNull(if (joining.atTop) OpeningWaits else ChapterWaits) { snapshotFlow { stage.status(page.under.id) }.first { it != SceneStatus.Loading } }
+        page.openedFirst = met == null || !joining.atTop
         hideHtmlLoader()
         // All eyes are on the phone until it has landed. Then the others come, with room between them. While the visitor scrolls
         // only those come that are needed soon: all at once made the page stutter for two seconds on a slow phone.
@@ -102,6 +104,8 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
             joining.step()
             if (joining.between) joining.rest(at) { RoomMillis }
         }
+        // From now on the phone only comes anew if it was taken down for want of room.
+        page.openedFirst = true
     }
     DisposableEffect(page, place) {
         val left = LeftAt(address())
@@ -234,8 +238,11 @@ internal class LeftAt(private var before: String) {
 /** The one the page ends with: a stand-in while not all are built. */
 internal val lastChapter: ToySection get() = nextChapter ?: ToySection.entries.last()
 
-/** How long the loading screen waits for the opening's 3D, in ms. */
-private const val LoaderWaits = 700L
+/** How long the loading screen waits for the opening's 3D, in ms. A slow phone needs 1.7 s, and would show bare ground for that long. */
+private const val OpeningWaits = 2_500L
+
+/** The same for a chapter's. */
+private const val ChapterWaits = 700L
 
 /** From when the loading screen begins to leave until the phone has landed and its toys hang still (see scenes/top.js), in ms. */
 private const val LandingMillis = 3_000L

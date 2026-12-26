@@ -19,12 +19,37 @@
     // Ad blockers stop any file whose name says beacon.
     const named = { beacon: 'lighthouse' };
     const fetched = new Set();
+    // What a chapter's script imports itself, and the scripts that import those. The browser only finds out about each when it has the
+    // one before, a trip to the server every time. One that is missing here just comes that much later.
+    const needs = {
+        pair: ['pair-wires'],
+        apps: [
+            'cat', 'cat-shape', 'car', 'car-shape', 'cable', '../moulded', '../clay',
+            'badge', 'badge-shape', 'lanyard', 'hook-shape', 'weave', 'skins', 'skins-map', 'metal-paper', 'metal-paper-maps',
+        ],
+        beacon: ['gull', 'gull-shape', 'cloud', 'cloud-shape', 'pond', '../clay'],
+        frames: ['belt', 'belt-grain', '../moulded'],
+        shelf: ['shelf-front', 'shelf-letters', 'carrot', 'carrot-shape', '../clay'],
+        story: ['robot', 'robot-shape', '../moulded', '../clay'],
+        notes: ['duck', 'duck-shape', 'paper', 'paper-shape', '../clay'],
+        contact: ['duck', 'duck-shape', 'car', 'car-shape', 'paper', 'paper-shape', '../clay', 'contact-piles'],
+    };
+    // The addresses that aren't a chapter's own name, and the chapter where each leads: see toyPlace() in ToyAddresses.kt.
+    const elsewhere = new Map(Object.entries({
+        prologue: 'top', 'under-the-ui': 'beacon', 'writing-it-down': 'notes', practice: 'notes',
+        'hello-world': 'story', learning: 'story', 'first-pr': 'story', zynetic: 'story', now: 'story',
+    }));
+    const chapters = ['top', 'pair', 'apps', 'beacon', 'frames', 'shelf', 'story', 'modules', 'notes', 'contact'];
+    // The scenes that can be told everything late, and so be built before the page is there. The others are built from what it says.
+    const late = ['top', 'pair', 'beacon', 'story', 'contact'];
     /*
      * The wide face's own line height, in ems. Lines set closer than that overlap: CSS lets the first one stick out of the top
      * of its box, and Compose makes the box taller instead, by half the difference above and below. The words go where Compose
      * puts them.
      */
     const FULL_LINE = 1.3;
+    /** In ms, how long the page is there without the opening before clay is fetched for it. A start as usual never gets there. */
+    const LATE = 900;
     let grounds = null;
     let tinted = '';
     let due = false;      // an apply() is on its way
@@ -35,6 +60,10 @@
     let onStatus = null;
     let ahead = false;    // prepare() is at work or done, and the page isn't there yet
     const early = new Map();    // how far the scenes got meanwhile
+    let aim = '';         // the chapter that the page is about to be at, though it isn't there yet
+    let aimed = 0;        // since when, on the clock of performance.now()
+    let clays = null, moulding = null;    // what stands in for the scenes that aren't there, see unpainted.js
+    const how = new Map();      // how far each scene is, for them
 
     function scene(name) {
         let s = scenes.get(name);
@@ -55,6 +84,8 @@
     function apply() {
         due = false;
         const chapters = [...scenes.values()].filter((s) => s.ground).sort((a, b) => a.ground.y - b.ground.y);
+        const goal = scenes.get(aim)?.ground;
+        if (goal && goal.y <= innerHeight / 2 && goal.y + goal.h > innerHeight / 2) aim = '';    // it is there
         if (chapters.length && !grounds) {
             grounds = element('grounds');
             root.prepend(grounds);
@@ -78,6 +109,7 @@
             }
         });
         tint(chapters.filter((s) => s.ground.y <= innerHeight / 2).pop()?.ground.color);
+        clays?.place();
         engine?.wake();
     }
 
@@ -142,19 +174,89 @@
     }
 
     /** Has the browser get a script before it is asked for. A failure counts for nothing here. */
-    function fetchAhead(script) {
+    function fetchAhead(script, low) {
         if (fetched.has(script)) return;
         fetched.add(script);
         const link = document.createElement('link');
         link.rel = 'modulepreload';
         link.href = new URL(script + '.js', base).href;
+        if (low) link.fetchPriority = 'low';
         document.head.append(link);
+    }
+
+    /** The script of a chapter, and all that it needs. [low]: after everything that is needed now. */
+    function fetchChapter(name, low = ahead) {
+        fetchAhead(file(name), low);
+        for (const script of needs[chapterOf(name)] ?? []) fetchAhead(new URL(script, 'http://x/scenes/').pathname.slice(1), low);
     }
 
     /** All of the engine's files at once, and the scenes on screen, not one after another as each asks for the next. */
     function hurry() {
-        files.forEach(fetchAhead);
-        for (const s of scenes.values()) if (s.window && s.window.y < innerHeight) fetchAhead(file(s.name));
+        for (const script of files) fetchAhead(script, ahead);    // the app itself goes first
+        if (aim) fetchChapter(aim);
+        for (const s of scenes.values()) if (s.window && s.window.y < innerHeight && !aim) fetchChapter(s.name);
+    }
+
+    /** The chapter that an address leads to, or ''. */
+    function chapterAt(address) {
+        if (chapters.includes(address)) return address;
+        return address.startsWith('story-') ? 'story' : elsewhere.get(address) ?? '';
+    }
+
+    /** The page is about to go to a chapter, so that is what gets built next, and nothing of what it only passes. */
+    function aimAt(name) {
+        aim = name;
+        aimed = performance.now();
+        if (!name) return;
+        if (engine || loading) {
+            fetchChapter(name);
+            mould();
+            clays?.soon(name);
+        }
+        changed();
+    }
+
+    /**
+     * Fetches the clay that stands in for a scene until it is there. A link to a chapter may need it as soon as the loading screen
+     * goes, and a jump by the menu as soon as it begins. Else it lets the opening go first.
+     */
+    function mould() {
+        if (moulding) return;
+        const mine = visit;
+        for (const script of ['unpainted', 'mix', 'paint']) fetchAhead(script, ahead);
+        moulding = import('./unpainted.js').then(({ unpainted }) => {
+            if (mine !== visit) return;
+            clays = unpainted({ scenes, covered, going, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+            for (const [name, value] of how) clays.status(name, value);
+            if (aim) clays.soon(aim);
+            clays.place();
+        }).catch(() => {});    // without it a place is empty until its scene is there
+    }
+
+    /** What has become of a scene. Once the one that the visitor came for is there, the stills for the others are fetched. */
+    function tellClays(name, value) {
+        how.set(name, value);
+        clays?.status(name, value);
+        if (value !== 'ready' || ahead || clays?.early) return;
+        const mine = visit, idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 500));
+        idle(() => {
+            if (mine !== visit) return;    // closed meanwhile
+            mould();
+            moulding.then(() => clays?.ahead());
+        }, { timeout: 3000 });
+    }
+
+    /** The loading screen is over the page: the class is how the app ends it, see hideHtmlLoader(). */
+    const covered = () => !!document.querySelector('#loader:not(.done)');
+
+    /**
+     * The chapter that the page is on its way to, or ''. It may never get there, if somebody stops it or the window has another shape
+     * than when it was left, so this is only believed for as long as the longest way takes. Behind the loading screen it hasn't begun.
+     */
+    function going() {
+        if (aim && covered()) aimed = performance.now();
+        if (aim && performance.now() - aimed > 2500) aim = '';
+        return aim;
     }
 
     /** Asks once more, by another name, since browsers remember that a script failed. */
@@ -172,15 +274,27 @@
             onStatus = listener;
             changed();
             queueMicrotask(flush);
-            for (const [name, value] of early) listener(name, value);
+            for (const [name, value] of early) {
+                tellClays(name, value);
+                listener(name, value);
+            }
             window.__ready = early.size > 0;
             early.clear();
+            setTimeout(standIn, LATE, visit);
             return;
         }
         close();
         onStatus = listener;
         changed();
         begin();
+        standIn(visit);
+    }
+
+    /** Clay and the paint for it, if nothing of the 3D is there yet. The opening comes without either, unless its file hangs or the phone is very slow. */
+    function standIn(mine) {
+        if (mine !== visit || [...how.values()].some((value) => value !== 'loading')) return;
+        mould();
+        loading?.then(() => { if (mine === visit) engine?.paint(); }, () => {});
     }
 
     /**
@@ -189,21 +303,40 @@
      * everything really is, and nothing is drawn before that.
      */
     function prepare() {
-        if (location.hash || keptPlace() > 0) return;
-        const top = scene('top');
-        top.window = { x: 0, y: 0, w: innerWidth, h: innerHeight };
-        top.values.set('pull', 60);    // as the page begins, see PhoneState in Opening.kt
+        const kept = keptPlace(), there = kept > 0 ? keptChapter() : (kept < 0 && chapterAt(location.hash.slice(1))) || 'top';
         ahead = true;
+        // Who comes to another place finds that built, not the opening.
+        if (there && there !== 'top') aimAt(there);
+        if (late.includes(there)) scene(there).window = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+        if (there === 'top') scene('top').values.set('pull', 60);    // as the page begins, see PhoneState in Opening.kt
         begin();
     }
 
-    /** How far down the page starts when it is reloaded or come back to, as in Address.web.kt. */
+    /** How far down the page starts when it is reloaded or come back to, as in Address.web.kt. -1 if its address says it. */
     function keptPlace() {
         try {
-            const came = performance.getEntriesByType('navigation')[0].type;
-            return came === 'reload' || came === 'back_forward' ? +sessionStorage.getItem('toy-place#') : 0;
-        } catch { return 0; }
+            const came = performance.getEntriesByType('navigation')[0].type, y = sessionStorage.getItem('toy-place' + (location.hash || '#'));
+            if (y !== null && (came === 'reload' || came === 'back_forward')) return +y;
+        } catch { /* Nothing may be stored here. */ }
+        return -1;
     }
+
+    /** The chapter that this place is in. It is kept beside it, for the page knows its own height only when it is laid out. */
+    function keptChapter() {
+        try { return sessionStorage.getItem('toy-chapter') ?? ''; } catch { return ''; }
+    }
+
+    function keepChapter() {
+        const s = [...scenes.values()].reverse().find((s) => s.ground && s.ground.y <= innerHeight / 2 && s.ground.y + s.ground.h > innerHeight / 2);
+        try { if (s) sessionStorage.setItem('toy-chapter', s.name); } catch { /* As above. */ }
+    }
+    addEventListener('pagehide', keepChapter);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) keepChapter(); });
+
+    // The menu, a key and the browser's Back all change the address, and the page glides there for up to a second and a half.
+    addEventListener('hashchange', () => aimAt(chapterAt(location.hash.slice(1))));
+    // Who takes hold of the page meanwhile is going somewhere else. Behind the loading screen there is nothing to take hold of.
+    for (const act of ['wheel', 'touchmove']) addEventListener(act, () => { if (aim && !covered()) aim = ''; }, { passive: true, capture: true });
 
     function begin() {
         const mine = ++visit;
@@ -211,12 +344,14 @@
             if (mine !== visit) return;
             if (ahead) return void early.set(name, value);
             window.__ready = true; // for the scripts that take pictures of the page
+            tellClays(name, value);
             onStatus?.(name, value);
         };
         const forget = (name) => scenes.get(name)?.last.clear();
+        if (aim) mould();
         load().then(({ start }) => {
             if (mine !== visit) return;
-            engine = start({ root, scenes, emit, status, forget, file, fetchAhead, held: () => ahead });
+            engine = start({ root, scenes, emit, status, forget, file, fetchChapter, going, covered, held: () => ahead, clay: (name) => clays?.take(name) });
             if (!engine) throw new Error('no WebGL');
         }).catch((e) => {
             if (mine !== visit) return;
@@ -233,6 +368,9 @@
         onStatus = null;
         engine?.close();
         engine = null;
+        clays?.close();
+        clays = moulding = null;
+        how.clear();
         said = [];
         for (const s of scenes.values()) {
             s.last.clear();
@@ -309,6 +447,8 @@
             if (!ahead || !same) engine?.set(name, key, value);
             changed();
         },
+        /** The page is about to go to this chapter. It says so when its address doesn't: see hashchange above. */
+        aim: aimAt,
         pointer(name, act, x, y, touch) {
             engine?.point(name, act, x, y, touch);
         },
@@ -322,6 +462,6 @@
         },
     };
     // For measuring by hand, in the console.
-    window.__stats = () => engine?.stats() ?? null;
+    window.__stats = () => (engine ? { ...engine.stats(), clay: clays?.weight() } : null);
     prepare();
 })();

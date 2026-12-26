@@ -26,6 +26,7 @@ import { mergeGeometries } from '../three/BufferGeometryUtils.js';
 import { duckParts, EYE, EYE_SIZE } from './duck.js';
 import { carShell, carLamps, wheelParts, lens, lid as portLid, join, AXLES, WHEEL, LAMP, OUT, PORT } from './car.js';
 import { balled, geometry, draft } from './paper.js';
+import { PILES } from './contact-piles.js';
 
 /* ================================================= physics ================================================= */
 const STEP = 1 / 120, GRAV = 30, SLOTS = 6, MAXV = 21, MAXC = 1500;
@@ -580,6 +581,17 @@ export default async function (stage, K) {
     for (let i = 0; i < n; i++) { const t = kids[i]; if (t.b.on || out.has(t)) continue; queue.push({ t, at: from + k * 22, x: ((((i + 1) * 0.618034 + 0.12) % 1) * 2 - 1) * (half - 1.1), z: 0.95, set: true }); t.tries = 0; k++; }
     queue.sort((a, b) => a.at - b.at); if (k) world.wake(); return k;
   }
+  /**
+   * The pile that the visitor has been looking at in unpainted clay (unpainted.js): the parts lie as they lay when its picture was
+   * taken, where others see them fall in. Once the paint is on, the box gets a knock, and they all jump.
+   */
+  let stacked = false;
+  function stack(pile) {
+    queue.length = 0; seed = seedFor(stage.w, stage.vh); const left = pile.find(([i]) => toys[i].name === 'L1'), on = left ? spot0 + ROOF.L1[1] - left[1] / 100 : 0; // all of it goes along with Pip, who stands elsewhere in a wider box
+    for (const [i, x, y, z, a, b, c, d, fixed] of pile) { const t = toys[i], o = t.b; o.x = x / 100 + on; o.y = y / 100; o.z = z / 100; const n = Math.hypot(a, b, c, d); o.q = [a / n, b / n, c / n, d / n]; o.vx = o.vy = o.vz = o.wx = o.wy = o.wz = 0; o.on = true; o.ghost = false; o.goal = null; world.frame(o); keep(o); t.rel?.identity(); world.pin(o, !!fixed); const roof = ROOF[t.name]; o.stay = roof ? spot0 + roof[1] : undefined; o.far = false; if (FIRM.includes(t.name)) firm(o); }
+    poured = Math.max(1, world.steps); stacked = true; world.asleep = true; pose(1);
+  }
+  stage.onEnter(() => { if (!stacked) return; stacked = false; guests(); if (reduced) return; jolt.v = 13; for (const { b } of everyone) if (b.on && !b.fixed) { b.vy = rnd(3, 5.6); b.vx = rnd(-0.5, 0.5); b.wx = rnd(-1.2, 1.2); b.wz = rnd(-1.4, 1.4); } pip.squash(5); world.wake(); });
   const FALL = 8;
   /** Whether a part that comes down at x would lie on others so high that the panel cuts it. */
   const heaped = ({ b }, x) => everyone.some(({ b: o }) => o.on && o !== b && Math.abs(o.vy) < 2 && Math.abs(o.x - x) < 0.8 && (world.frame(o), o.y + reaches(o, 1, 1) + b.hi[1] - b.lo[1] > room));
@@ -850,9 +862,11 @@ export default async function (stage, K) {
   stage.onFrame((dt, time) => {
     const now = clock(); if (now - seen > 17) idle.at = now + 8; seen = now; // The visitor was elsewhere on the page.
     if (stale) fit();
-    if (!started) { // Start once the box itself can be seen, or when the page stands still with enough of the space over it in the window: on a phone the menu stops there.
-      if (stage.top !== spot) { spot = stage.top; stood = now; } const foot = stage.top + stage.tall;
-      if (reduced) { started = true; settle(); } else if (foot - front.high * 0.6 < stage.vh || (now - stood > 0.6 && foot - stage.h + panel.foot + 90 < stage.vh)) { started = true; pour(); watch(spot0 + 0.4, 6, 3, 1.1); if (lines('guests').length >= 10) party(); }
+    // Not before the page has said who is in it: the scene can be there first, and whoever comes later would break in on the settling pile.
+    // Nor before the scene is ready: only then it is known whether the visitor has seen its pile in clay.
+    if (!started && stage.ready && stage.get('guests') !== undefined) { // Start once the box itself can be seen, or when the page stands still with enough of the space over it in the window: on a phone the menu stops there.
+      if (stage.top !== spot) { spot = stage.top; stood = now; } const foot = stage.top + stage.tall, pile = PILES[stage.clay];
+      if (pile) { started = true; stack(pile); } else if (reduced) { started = true; settle(); } else if (foot - front.high * 0.6 < stage.vh || (now - stood > 0.6 && foot - stage.h + panel.foot + 90 < stage.vh)) { started = true; pour(); watch(spot0 + 0.4, 6, 3, 1.1); if (lines('guests').length >= 10) party(); }
     }
     if (hand.hit && hand.touch && !world.held && now - hand.down > HOLD) { const h = find(0.1); if (h) hold(h); else hand.hit = null; }
     if (tie.on && (tagOff -= dt) < 0) tie.on = false;

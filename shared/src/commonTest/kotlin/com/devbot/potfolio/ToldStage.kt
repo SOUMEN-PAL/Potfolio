@@ -13,6 +13,13 @@ internal class ToldStage(var status: SceneStatus = SceneStatus.Ready) : Stage {
     /** Every text that was set, in turn: "scene.name=value". */
     val texts = mutableListOf<String>()
 
+    /** The chapters that the page was on its way to, in turn. */
+    val aims = mutableListOf<String>()
+
+    override fun aim(chapter: String) {
+        aims += chapter
+    }
+
     override fun set(scene: String, name: String, value: Float) {
         values["$scene.$name"] = value
     }

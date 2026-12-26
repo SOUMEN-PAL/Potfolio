@@ -63,9 +63,9 @@
                 fetchAhead('preload', file, /\.wasm$/.test(file) ? 'fetch' : 'script');
             });
             // The 3D: three.js, the engine and the opening's scene, which stage/host.js asks for when the page is
-            // there. They let everything above go first.
+            // there. They let everything above go first. For a link to a chapter host.js fetches that one's scene.
             ['three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils', 'state',
-                'kit', 'engine', 'scenes/top'].forEach(function (script) {
+                'kit', 'engine'].concat(location.hash.length > 1 ? [] : 'scenes/top').forEach(function (script) {
                 fetchAhead('modulepreload', 'stage/' + script + '.js', null, 'low');
             });
         })();

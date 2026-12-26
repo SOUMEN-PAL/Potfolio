@@ -55,7 +55,7 @@ It needs tectonic (`brew install tectonic`); building and deploying the site doe
 
 | Path under `webApp/src/webMain/resources/` | What it holds |
 |---|---|
-| `stage/` | The 3D: `host.js` (the browser's side of `Stage.kt`), `engine.js`, the shared kit `kit.js`, three.js in `three/`, and one file or more per chapter in `scenes/` |
+| `stage/` | The 3D: `host.js` (the browser's side of `Stage.kt`), `engine.js`, the shared kit `kit.js`, three.js in `three/`, and one file or more per chapter in `scenes/`. `unpainted.js` puts toys of unpainted clay (`clay/`) where a scene isn't built yet, and `paint.js` paints them over when it is |
 | `img/` | The pictures on the toys' screens, and Pip's skin |
 | `loader/` | The loading screen, in which Pip puts the phone together; `story.js` says what happens when |
 
@@ -63,6 +63,11 @@ The cat, the car, the duck and other soft shapes are sculpted in Blender by Pyth
 `scripts/`, with `scripts/clay.py` for what most of them share. They write files that the scenes load,
 such as `scenes/cat-shape.js`, and each script says at its top how to run it. `scripts/loader/` photographs the
 loading screen's pieces from the same 3D kit.
+
+The clay that stands in for a scene is a photograph of that scene. When a scene looks or stands otherwise at its beginning, take
+its pictures again, after a production build: `node scripts/unpainted/bake.mjs shelf`, and then `scripts/unpainted/stills.py`, which
+says at its top how to run it. Each scene with clay has a file in `scripts/unpainted/scenes/`; `scripts/unpainted/table.mjs` says what
+goes into it, and puts them all together in `unpainted.js`.
 
 The fonts are Special Gothic, Special Gothic Expanded One and Spline Sans Mono, all under the SIL
 Open Font License. Those in `shared/src/commonMain/composeResources/font/` are cut down to Latin,

@@ -36,8 +36,10 @@
 import { RoundedBoxGeometry } from '../three/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../three/BufferGeometryUtils.js';
 import { makeCat } from './cat.js';
+import { stuff, makeBadge } from './badge.js';
 import { carShell, carLamps, wheelParts, lens, socket, join, AXLES, WHEEL, LAMP, OUT, PORT } from './car.js';
 import { makeCable, plugParts, leaves, band } from './cable.js';
+import { makePeg, makeLanyard } from './lanyard.js';
 
 /* ================= the turntable ================= */
 export default async function (stage, K) {
@@ -422,8 +424,10 @@ export default async function (stage, K) {
   stage.onEnter(() => { parked = false; stage.keep('spun', 1); });
 
   /* ================= every frame ================= */
-  let was = yaw.x, rate = 0; const glowA = new THREE.Color(C.butter), glowB = new THREE.Color('#FFF3CF'), pt = V(0, 0, 0), run = V(0, 0, 0), up1 = V(0, 1, 0);
+  let was = yaw.x, rate = 0, begun = false; const glowA = new THREE.Color(C.butter), glowB = new THREE.Color('#FFF3CF'), pt = V(0, 0, 0), run = V(0, 0, 0), up1 = V(0, 1, 0);
   stage.onFrame((dt, time) => {
+    // The clay shows the table before its first turn, see scripts/unpainted. Whoever has seen that finds it so, on coming back too, and it turns on to its station from there.
+    if (!begun && stage.ready) { begun = true; if (stage.clay && !stage.reduced) { const way = REST - 2.4 - yaw.to; parked = !stage.seen; yaw.x = was = yaw.to + Math.atan2(Math.sin(way), Math.cos(way)); } }
     if (stale) { stale = false; frame(); } if (shine.envMap !== K.kit.env) shine.envMap = K.kit.env; // the studio is another one after a lost graphics context
     if (held && !stage.pointer.down) letGo(); stage.tell('cursor', held ? 'grabbing' : hot ? 'pointer' : stage.pointer.down ? 'grabbing' : 'grab');
     if (Math.abs(yaw.to) > Math.PI) { const k = TAU * Math.sign(yaw.to); yaw.to -= k; yaw.x -= k; was -= k; from -= k; } // whole turns are forgotten
@@ -463,82 +467,29 @@ export default async function (stage, K) {
 // One chunky badge, two sides: the internship and the full-time job. It hangs from a peg on a woven lanyard, swings when it is
 // pulled, brushed or flipped, and the lanyard really winds up when it turns over.
 export async function badge(stage, K) {
-  const { THREE, C, mat, mesh, rrect, plate, box, ball, cyl, puck, icon, canvasTex, screenMesh, studio, bake, spring, clamp, lerp, smooth, FONT, reduced } = K;
-  const { scene, camera } = stage, PI = Math.PI, P = mat.plastic, group = (at) => { const g = new THREE.Group(); if (at) g.position.set(...at); return g; };
+  const { THREE, mesh, studio, spring, clamp, lerp, smooth, reduced } = K;
+  const { scene, camera } = stage, PI = Math.PI, group = (at) => { const g = new THREE.Group(); if (at) g.position.set(...at); return g; };
 
   /* ================= light, and the wall it hangs on ================= */
   studio(stage, { area: 9.5, key: 2.9, env: 0.55, fill: 0.6, blur: 9, from: [-4.4, 6.2, 8] });
   const wall = mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShadowMaterial({ color: '#0A1670', opacity: 0.5, transparent: true, depthWrite: false }), { cast: false, at: [0, 0, -0.95] }); wall.renderOrder = -2; scene.add(wall);
 
   /* ================= the peg ================= */
-  const peg = group(); scene.add(peg);
-  peg.add(plate(0.86, 1.2, 0.16, 0.3, P(C.chalk), { at: [0, -0.12, -0.86], bevel: 0.05 }), cyl(0.16, 0.2, 0.95, P(C.persimmon), { at: [0, 0, -0.38], rot: [PI / 2, 0, 0], seg: 36 }));
-  peg.add(puck(0.4, 0.3, 0.13, P('#FA4A20'), { at: [0, 0, 0.3], rot: [PI / 2, 0, 0], seg: 64 }));
-  for (const y of [0.32, -0.56]) peg.add(cyl(0.085, 0.085, 0.05, mat.metal('#C9CDD2'), { at: [0, y, -0.77], rot: [PI / 2, 0, 0], seg: 22 }), box(0.12, 0.022, 0.02, 0.004, mat.rubber('#55585d'), { at: [0, y, -0.742], rot: [0, 0, 0.7 + y] }));
-  bake(peg); await stage.rest();
+  const of = await stuff(), pause = () => stage.rest(); await pause(); scene.add(makePeg(of)); await pause();
 
-  /* ================= the badge. Its origin is the ring it hangs by ================= */
+  /* ================= the badge. Its origin is the joint: where the string of the physics ends, just over the badge ================= */
   const W = 2.62, H = 3.06, TOP = -0.1, MID = TOP - H / 2, plastic = group(), shell = group([0, MID, 0]); plastic.rotation.order = 'ZYX'; scene.add(plastic); plastic.add(shell);
-  const slot = (y) => { const h = new THREE.Path(rrect(0.66, 0.17, 0.085).getPoints(8)); h.curves.forEach((c) => { for (const k of ['v1', 'v2']) c[k].y += y; }); return h; };
-  const hole = (w, h, r, y) => { const p = new THREE.Path(rrect(w, h, r).getPoints(10)); p.curves.forEach((c) => { for (const k of ['v1', 'v2']) c[k].y += y; }); return p; };
-  const solid = (shape, depth, bevel, material, z, o = {}) => { const g = new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 4, curveSegments: 14 }); g.translate(0, 0, bevel); return mesh(g, material, { at: [0, 0, z], ...o }); };
-  const SLOT = H / 2 - 0.22, CW = W - 0.36, CH = H - 0.62, CY = -0.14; // the card sits in a recess, CW x CH, a little below the middle
-  { const core = rrect(W - 0.05, H - 0.05, 0.4); core.holes.push(slot(SLOT)); shell.add(solid(core, 0.12, 0.02, P(C.chalk), -0.06)); }
-
-  const LETTERS = 'M409 210L471 211L508 214L543 219L597 231L624 240L647 250L682 269L707 287L720 298L735 314L750 333L763 353L777 380L624 428L612 410L600 395L583 380L571 372L557 365L534 357L490 348L457 345L420 344L386 345L356 348L326 354L303 362L289 370L278 380L275 387L273 398L275 410L279 419L285 426L294 433L317 443L340 449L365 453L591 482L639 493L681 508L699 517L715 527L732 540L742 549L754 564L762 576L769 590L775 606L781 632L783 659L780 693L776 711L766 737L752 761L739 777L715 799L690 816L663 830L636 841L599 852L556 861L527 865L484 869L439 870L414 870L365 867L301 858L278 853L244 843L198 824L170 808L153 796L134 780L120 766L97 736L85 716L73 693L74 692L234 645L246 663L263 684L277 697L290 706L305 714L323 721L365 731L395 734L446 736L493 734L519 731L543 726L567 718L584 709L595 700L599 695L605 681L605 670L603 661L594 647L587 641L575 634L550 626L522 621L307 593L267 585L232 575L190 558L170 547L153 535L137 521L127 509L117 494L109 478L101 452L98 427L98 399L103 368L108 352L121 325L138 302L150 290L174 271L199 256L220 246L256 233L295 223L323 218L363 213zM884 221L1262 221L1319 224L1364 232L1389 239L1407 246L1442 264L1458 275L1475 290L1490 307L1507 334L1519 364L1526 394L1530 427L1528 471L1523 502L1513 532L1502 554L1487 575L1465 597L1443 613L1420 626L1387 639L1358 647L1324 653L1288 656L1260 657L1064 657L1064 859L884 859zM1064 354L1064 528L1251 528L1273 527L1292 524L1306 520L1319 514L1330 506L1343 490L1349 475L1352 458L1352 428L1349 409L1342 392L1334 380L1317 367L1295 359L1263 354z';
-  const CAT = (g) => { // the cat has a pin of its own
-    const p = group(), fur = P('#1B3468', { roughness: 0.3 }); p.add(puck(0.3, 0.07, 0.03, P(C.white), { rot: [PI / 2, 0, 0], seg: 40 }));
-    const h = ball(0.185, fur, { at: [0, -0.02, 0.05] }); h.scale.set(1.12, 0.94, 0.5); p.add(h);
-    for (const s of [-1, 1]) { p.add(mesh(new THREE.ConeGeometry(0.085, 0.17, 20).scale(1, 1, 0.6), fur, { at: [s * 0.122, 0.128, 0.05], rot: [0, 0, -s * 0.3] })); const e = ball(0.043, P('#A6F06B', { roughness: 0.2 }), { at: [s * 0.075, 0, 0.13] }); e.scale.z = 0.5; const q = ball(0.02, P(C.ink), { at: [s * 0.075, 0, 0.148] }); q.scale.set(0.7, 1.5, 0.5); p.add(e, q); }
-    const n = ball(0.02, P(C.pink), { at: [0, -0.062, 0.146] }); p.add(n); g.add(p); return p;
-  };
-  const sides = String(stage.get('sides', '||\n||')).split('\n').map((s) => s.split('|'));
-  const face = ({ rim, plaque, letters, says: [kind, role, when], pin }) => {
-    const lines = role.split(' '), size = lines.length > 2 ? 122 : 152; // a word to a line
-    const g = group(), inside = group(), out = rrect(W, H, 0.42); out.holes.push(slot(SLOT), hole(CW, CH, 0.24, CY)); const edge = solid(out, 0.17, 0.05, P(rim), 0.045); g.add(edge, inside);
-    const card = canvasTex(950, Math.round((950 * CH) / CW), (c, w, h) => {
-      c.fillStyle = '#FBFBF7'; c.fillRect(0, 0, w, h); c.fillStyle = C.ink; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-      const step = size * 0.98, foot = h - 62; c.font = `700 56px ${FONT.text}`; c.fillText(kind, 56, foot); c.textAlign = 'right'; c.font = `400 52px ${FONT.text}`; c.fillText(when, w - 56, foot);
-      c.textAlign = 'left'; c.font = `400 ${size}px ${FONT.display}`; c.letterSpacing = `${-size * 0.02}px`; lines.forEach((t, i) => c.fillText(t, 50, foot - 92 - (lines.length - 1 - i) * step));
-    });
-    const paper = screenMesh(card, CW + 0.02, CH + 0.02, 0.25); paper.material = new THREE.MeshPhysicalMaterial({ map: card, roughness: 0.5, clearcoat: 0.22, clearcoatRoughness: 0.2 }); paper.receiveShadow = true; paper.position.set(0, CY, 0.075); inside.add(paper);
-    // The plaque with my initials, where a photo would go.
-    const ph = 1.02, py = CY + CH / 2 - 0.12 - ph / 2; inside.add(plate(CW - 0.24, ph, 0.07, 0.17, P(plaque), { at: [0, py, 0.1], bevel: 0.025 }));
-    const sp = icon(LETTERS, { size: 1.62, depth: 0.16, bevel: 0.035, material: P(letters) }); sp.position.set(0, py, 0.2); inside.add(sp);
-    for (const x of [-1, 1]) { inside.add(cyl(0.07, 0.07, 0.04, mat.metal('#D5D8DC'), { at: [x * (W / 2 - 0.26), H / 2 - 0.24, 0.215], rot: [PI / 2, 0, 0], seg: 22 }), box(0.1, 0.02, 0.02, 0.004, mat.rubber('#55585d'), { at: [x * (W / 2 - 0.26), H / 2 - 0.24, 0.236], rot: [0, 0, x * 0.8 + 0.3] })); }
-    if (pin) { const c = CAT(inside); c.position.set(CW / 2 - 0.2, py - ph / 2 + 0.05, 0.25); c.rotation.z = -0.16; }
-    bake(inside); g.userData.seen = (yes) => { inside.visible = edge.castShadow = yes; }; return g;
-  };
-  await stage.rest(); const front = face({ rim: '#B4DAFF', plaque: '#2040E8', letters: C.white, says: sides[0] });
-  await stage.rest(); const back = face({ rim: '#FA4A20', plaque: '#FFB20A', letters: C.ink, says: sides[1], pin: true }); back.rotation.y = PI;
-  shell.add(front, back);
-  const STEEL = mat.metal('#D9DCE0'); shell.add(mesh(new THREE.TorusGeometry(0.155, 0.04, 14, 40), STEEL, { at: [0, -MID - 0.06, 0], rot: [0, PI / 2, 0] }));
-  await stage.rest();
+  // It is made in badge.js. Its slot is 0.66 x 0.17, the middle of that 0.22 below the top; the bar over the slot is 0.43 thick.
+  const { core, front, back } = await makeBadge(String(stage.get('sides', '||\n||')).split('\n').map((s) => s.split('|')), of, pause); shell.add(core, front, back); await pause();
   const hit = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.5), new THREE.MeshBasicMaterial()); hit.visible = false; hit.position.y = MID; plastic.add(hit);
 
-  // The clip: a swivel under a moulded crimp that holds both ends of the lanyard.
-  const clip = group(); clip.rotation.order = 'ZYX'; scene.add(clip);
-  clip.add(cyl(0.075, 0.1, 0.12, STEEL, { at: [0, 0.14, 0], seg: 28 }), puck(0.13, 0.07, 0.03, STEEL, { at: [0, 0.22, 0], seg: 32 }), box(0.5, 0.36, 0.2, 0.08, P(C.ink), { at: [0, 0.42, 0] }), box(0.52, 0.05, 0.215, 0.02, P('#2F323A'), { at: [0, 0.42, 0] })); bake(clip);
-
-  /* ================= the lanyard: two strands of one ribbon ================= */
+  /* ================= the lanyard, its crimp and the hook (lanyard.js) ================= */
   const told = () => String(stage.get('frame', '100,200,40,1.8,2.33')).split(',').map(Number); let LEN = told()[3]; // shorter where the badge stands on its own, above the text
-  const weave = canvasTex(128, 256, (g, w, h) => {
-    g.fillStyle = '#FFB70C'; g.fillRect(0, 0, w, h); g.fillStyle = C.persimmon; // chevrons run down the middle
-    for (let y = -64; y < h + 64; y += 128) { g.beginPath(); g.moveTo(30, y); g.lineTo(64, y + 34); g.lineTo(98, y); g.lineTo(98, y + 42); g.lineTo(64, y + 76); g.lineTo(30, y + 42); g.closePath(); g.fill(); }
-    g.lineWidth = 3; for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { const a = (x + y) % 16 === 0; g.strokeStyle = a ? 'rgba(255,255,255,.2)' : 'rgba(90,30,0,.2)'; g.beginPath(); g.moveTo(x + (a ? 1 : 7), y + 1); g.lineTo(x + (a ? 7 : 1), y + 7); g.stroke(); }
-    g.fillStyle = 'rgba(120,50,0,.3)'; g.fillRect(9, 0, 3, h); g.fillRect(w - 12, 0, 3, h); });
-  weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-  const ROWS = 34, BAND = 0.36, THICK = 0.045, cloth = new THREE.MeshStandardMaterial({ map: weave, roughness: 0.82, side: THREE.DoubleSide });
-  const strands = [-1, 1].map((s) => { // per row: front pair, back pair, and one pair for each cut edge, so the edges stay crisp
-    const n = (ROWS + 1) * 8, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), ix = [];
-    for (let j = 0; j <= ROWS; j++) for (let k = 0; k < 8; k++) { const i = j * 8 + k; uv[i * 2] = [0, 1, 1, 0, 0.02, 0.05, 0.02, 0.05][k]; uv[i * 2 + 1] = (j / ROWS) * 2.2; if (j < ROWS && k % 2 === 0) ix.push(i, i + 8, i + 1, i + 1, i + 8, i + 9); }
-    g.setIndex(ix); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const m = mesh(g, cloth); m.frustumCulled = false; scene.add(m); return { s, g, pos, nor };
-  });
+  const lanyard = await makeLanyard(of, pause); scene.add(lanyard); await pause();
 
   /* ================= physics: a rod (the badge) on a string (the lanyard), in the plane of the wall ================= */
   const ROD = H, G = 27, N = 9, cx = new Float32Array(N), cy = new Float32Array(N), px = new Float32Array(N), py = new Float32Array(N); // the string's own points, for slack
-  const c = { x: 0, y: -LEN, vx: 0, vy: 0 }, b = { x: 0, y: -LEN - ROD, vx: 0, vy: 0 }; // where the ring is, and the badge's foot
+  const c = { x: 0, y: -LEN, vx: 0, vy: 0 }, b = { x: 0, y: -LEN - ROD, vx: 0, vy: 0 }; // where the joint is, and the badge's foot
   for (let i = 0; i < N; i++) { cx[i] = px[i] = 0; cy[i] = py[i] = (-LEN * i) / (N - 1); }
   let side = parseInt(stage.get('turn', '0'), 10) || 0; const yaw = spring(side * PI, 24, 4.1), nod = spring(0, 60, 5), LEAN = -0.3; // it hangs a little turned, so its thickness shows
   let held = false, gx = 0, gt = 0, tx = 0, ty = 0;
@@ -565,22 +516,7 @@ export async function badge(stage, K) {
     }
   }
   const at = (a, f) => { const i = Math.min(N - 2, Math.floor(f)), t = f - i, p0 = a[Math.max(0, i - 1)], p1 = a[i], p2 = a[i + 1], p3 = a[Math.min(N - 1, i + 2)]; return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); };
-  let endA = 0, lift = 0, fold = 0; // lift: how far the badge comes forward, to pass before the peg. fold: how far the lanyard is doubled back, which tucks it in behind the badge
-  function ribbons(turn) {
-    const END = N - 1 - (0.36 / LEN) * (N - 1); // the ribbon stops inside the crimp
-    for (const { s, g, pos, nor } of strands) {
-      for (let j = 0; j <= ROWS; j++) {
-        const u = j / ROWS, f = u * END, x = at(cx, f), y = at(cy, f); let ax = at(cx, Math.min(N - 1, f + 0.1)) - at(cx, Math.max(0, f - 0.1)), ay = at(cy, Math.min(N - 1, f + 0.1)) - at(cy, Math.max(0, f - 0.1)); const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
-        const w = smooth(u), phi = turn * w, gap = lerp(0.23, 0.035, 1 - (1 - u) ** 1.6), nx = -ay, ny = ax; // n: across the string, in the plane of the wall
-        const X = x + nx * Math.cos(phi) * gap * s, Y = y + ny * Math.cos(phi) * gap * s + (1 - u) * 0.04, Z = -Math.sin(phi) * gap * s + (s > 0 ? 0.03 : -0.03) * u - fold * 0.5 * smooth(u * 1.6) + lift * w;
-        const al = phi + s * 1.25 * (1 - u) ** 3, ca = Math.cos(al), sa = Math.sin(al), wx = nx * ca, wy = ny * ca, wz = -sa; // along the ribbon's width
-        const mx = nx * sa, my = ny * sa, mz = ca, hw = BAND / 2, ht = THICK / 2; let o = j * 24;
-        for (let k = 0; k < 8; k++) { const e = k < 4 ? (k % 2 ? 1 : -1) * (k < 2 ? 1 : -1) : k < 6 ? 1 : -1, r = k < 4 ? (k < 2 ? 1 : -1) : k % 2 ? -1 : 1; pos[o] = X + wx * hw * e + mx * ht * r; pos[o + 1] = Y + wy * hw * e + my * ht * r; pos[o + 2] = Z + wz * hw * e + mz * ht * r; if (k < 4) { nor[o] = mx * r; nor[o + 1] = my * r; nor[o + 2] = mz * r; } else { nor[o] = wx * e; nor[o + 1] = wy * e; nor[o + 2] = wz * e; } o += 3; }
-        if (j === ROWS) endA = Math.atan2(ax, -ay);
-      }
-      g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
-    }
-  }
+  let lift = 0; // how far the badge comes forward, to pass before the peg
 
   /* ================= hands ================= */
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), spot = new THREE.Vector3(), list = [hit]; let lx = 0, ly = 0, over = false;
@@ -610,21 +546,25 @@ export async function badge(stage, K) {
     const { w, h } = stage, [u, x, y, len, mid] = told(); if (len !== LEN) { LEN = len; rest(); }
     eye.y = -mid; eye.d = h / (2 * Math.tan((camera.fov * PI) / 360) * u); camera.setViewOffset(w, h, w / 2 - x, h / 2 - (y - eye.y * u), w, h);
   };
-  stage.onEnter(() => { if (reduced || stage.get('swung')) return; stage.keep('swung', 1); b.vx += 7; yaw.x = side * PI - 1.5; });
+  stage.onEnter(() => { if (reduced || stage.get('swung')) return; stage.keep('swung', 1); b.vx += 7; if (stage.clay) yaw.v += side ? 2 : -9; else yaw.x = side * PI - 1.5; }); // where it hung as clay it is pushed from there, and doesn't jump
 
   /* ================= every frame ================= */
   const place = (dt, time) => {
     sim(dt); yaw.step(dt); nod.step(dt);
     const breath = Math.sin(time * 0.8) * 0.045, turn = yaw.x + LEAN + breath, a = Math.atan2(b.x - c.x, c.y - b.y);
     { const down = c.x * -Math.sin(a) + c.y * Math.cos(a), aside = Math.abs(c.x * Math.cos(a) + c.y * Math.sin(a)); lift = 0.95 * smooth(1.6 - Math.hypot(Math.max(0, aside - W / 2), Math.max(0, down - H, -down)) / 0.6); } // how close the peg is to its outline
+    { const { x: dx, y: dy } = lanyard.mouth, t = clamp(-(c.x * dx + c.y * dy) / (dx * dx + dy * dy)), edge = Math.min(LEN - 0.66, 0.95); lift = Math.max(lift, 0.95 * smooth((edge - Math.hypot(c.x + dx * t, c.y + dy * t)) / (edge - 0.48))); } // and to the crimp and the hook
     plastic.position.set(c.x, c.y, lift); plastic.rotation.set(clamp(nod.x, -0.5, 0.5), turn, a);
     const facing = Math.cos(turn); front.userData.seen(facing > -0.6); back.userData.seen(facing < 0.6); // what faces the wall needs no drawing
-    fold = smooth((Math.abs(Math.atan2(Math.sin(endA - a), Math.cos(endA - a))) - 0.7) / 0.9); ribbons(turn - LEAN * 0.4); clip.position.set(c.x, c.y, lift - fold * 0.42); clip.rotation.set(0, turn, endA);
+    lanyard.pose({ joint: plastic.position, badge: plastic.quaternion, lean: a, turn: turn - LEAN * 0.4, cx, cy, at, n: N, len: LEN, dt });
   };
   const rest = () => { c.x = b.x = c.vx = c.vy = b.vx = b.vy = 0; c.y = -LEN; b.y = -LEN - ROD; for (let i = 0; i < N; i++) { cx[i] = px[i] = 0; cy[i] = py[i] = (-LEN * i) / (N - 1); } };
   await stage.rest(); for (let i = 0; i < 60; i++) sim(0.016); place(0, 0);
+  let fresh = true;
   stage.onFrame((dt, time) => {
     if (stale) { stale = false; frame(); }
+    // The clay shows its first side (scripts/unpainted). Whoever has seen that finds it so, and then it turns to the one that is asked for.
+    if (fresh && stage.ready) { fresh = false; if (stage.clay && side) { yaw.x = 0; lanyard.anew(); } }
     if (held && !stage.pointer.down) drop(); // never left hanging by a lost pointer
     stage.tell('cursor', held ? 'grabbing' : over ? 'grab' : 'default');
     place(dt, time);

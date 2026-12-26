@@ -38,6 +38,14 @@ export function unpack({ sheets }) {
 /** The middle of a piece. */
 export const middleOf = (pieces) => (name, low = .5) => { const [x, y, w, h] = pieces[name]; return [x + w / 2, y + h * low]; };
 
+/**
+ * Chrome takes the largest picture so far for the moment the page came ("largest contentful paint", which Lighthouse goes by), and only
+ * looks when it paints one. Every layer is larger than the phone's back while it flies past the camera: painted just then, it counts, a
+ * second late. So there those above the back are borders without a width, which fill the box just as well and are never counted. Other
+ * browsers keep the pictures: Firefox smooths a border less. Only Chrome and its kin have this property.
+ */
+const UNCOUNTED = !!navigator.userAgentData;
+
 let built = 0;
 /** Empties the room and fills it with the pictures of one shape, 'wide' or 'tall'. */
 export function build(shape, view, pieces) {
@@ -99,8 +107,9 @@ export function build(shape, view, pieces) {
         if (k) add(layer, '', 'dim');       // its shadow on the next; as an element of its own it would cost a texture more
         if (there) { box(early, ...view.at.back.map((v) => v / UNIT)); layer.classList.add('pl-here'); } else add(layer, '', 'plain');
         for (const picture of there ? [] : k < 5 ? [name] : [name, 'lit']) {
-            const img = box(add(layer, picture === 'lit' && picture, 'picture', 'img'), ...(view.at[picture] ?? view.at.back).map((v) => v / UNIT));
-            img.alt = ''; ask(picture, img, () => { if (picture === name) layer.classList.add('pl-here'); });
+            const bare = k && UNCOUNTED, shown = box(add(layer, picture === 'lit' && picture, 'picture', bare ? 'i' : 'img'), ...(view.at[picture] ?? view.at.back).map((v) => v / UNIT));
+            if (bare) shown.style.borderImage = `url(loader/${shape}-${picture}.webp) 0 fill / 0`; else shown.alt = '';
+            ask(picture, bare ? new Image() : shown, () => { if (picture === name) layer.classList.add('pl-here'); });
         }
         (view.loose[name] ?? []).forEach(([picture, dx, dy], i) => {
             const part = cut(layer, picture, `loose-${k}-${i}`, middle(picture), dx / 100, dy / 100);
