@@ -71,6 +71,9 @@ class ToyPageState(
     /** False once it is known that there will be no 3D. The page then says in words what the scenes show. */
     val has3d: Boolean get() = stage.status(ToySection.Top.id) != SceneStatus.Off
 
+    /** The page was there before the opening's phone. What belongs to that then comes softly, for the visitor sees it come. */
+    internal var openedFirst = false
+
     /** How the chapters come onto the page. They are all there, unless the page says otherwise. */
     internal var joining = Joining(atTop = false).apply { finish() }
 
@@ -126,6 +129,7 @@ class ToyPageState(
     /** Goes to [section], or to the stand-in while it isn't built, and the keyboard with it. */
     internal fun arrive(section: ToySection) {
         val shown = if (chapterOf(section).draw != null) section else nextChapter ?: section
+        stage.aim(shown.id)
         // Pressed behind the loading screen, before the chapter has joined the page: it goes there as soon as it has.
         if (shown !in tops) {
             glide?.cancel()

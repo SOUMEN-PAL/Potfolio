@@ -510,9 +510,9 @@ private fun BoxScope.PhoneWindow(page: ToyPageState, phone: PhoneState, sizes: O
         SceneLabel(ToyCopy.PhoneScene)
         // The slider belongs to the phone: until that is there, there is nothing to pull.
         if (page.stage.status(Scene) == SceneStatus.Ready) {
-            val fade = remember { Animatable(1f) }
+            val fade = remember { Animatable(if (page.openedFirst) 0f else 1f) }
             val reduced = LocalReducedMotion.current
-            // As in the draft it goes at once, and fades in when it comes back.
+            // As in the draft it goes at once, and fades in when it comes back. So it does after a phone that came late.
             val there = !phone.past && phone.roomy
             LaunchedEffect(there) { if (!there) fade.snapTo(0f) else if (reduced) fade.snapTo(1f) else fade.animateTo(1f, tween(300, easing = CssEase)) }
             if (there) {

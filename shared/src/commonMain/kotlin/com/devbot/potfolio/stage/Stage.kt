@@ -54,6 +54,9 @@ interface Stage {
      */
     fun panel(scene: String, key: String, x: Float, y: Float, width: Float, height: Float, color: Color, corner: Float)
 
+    /** The page is on its way to [chapter]: its scene is needed next, and none of those that the way leads past. */
+    fun aim(chapter: String)
+
     /** The chapter has left the page, with everything told about it and all its scenes. */
     fun remove(chapter: String)
 

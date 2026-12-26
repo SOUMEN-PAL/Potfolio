@@ -640,7 +640,10 @@ export default async function (stage, K) {
   });
 
   /* ---------- every frame ---------- */
+  let begun = false;
   stage.onFrame((dt, time) => {
+    // Whoever has seen it in clay finds it as it stood there, see scripts/unpainted, though it was built while the page went by.
+    if (!begun && stage.ready) { begun = true; if (stage.clay) { first = true; active = -1; } }
     for (const p of [...holds]) if ((p.left -= dt) <= 0) { holds.splice(holds.indexOf(p), 1); p.end(); }
     // Where he should be: the landings are at the whole numbers, and the steps between them lie between those.
     read = clamp(+stage.get('read', 0) || 0, 0, 7); const on = Math.min(7, Math.round(read)); if (reduced) read = on;

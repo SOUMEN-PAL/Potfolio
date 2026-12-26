@@ -579,10 +579,12 @@ export default async function (stage, K) {
     for (const p of crown) { _q.set(...p).applyMatrix4(body.matrixWorld); const y = _p.copy(_q).project(camera).y; if (y > line) { _q.y -= 0.1; over = Math.max(over, (0.1 * (y - line)) / (y - _q.project(camera).y)); } }
     unit.position.y -= over;
   }
-  let sway = 0, swayV = 0, laid = NaN; stage.onResize(() => { stale = true; });
+  let sway = 0, swayV = 0, laid = NaN, posed = !back || still; stage.onResize(() => { stale = true; });
   stage.onEnter(() => { waiting = false; kept.rolled = 1; keep(); });
   stage.onFrame((dt, time) => {
     if (stale) { stale = false; lay(); }
+    // Unpainted clay stood here while the scene was away, and that shows the belt before it rolls in. So it stands like that at first, and rolls in once more.
+    if (!posed && stage.ready) { posed = true; if (stage.clay) { show3(props[act], false); act = -1; lift.x = lift.v = lift.to = 0; waiting = !stage.seen; x = goal - 2.4; v = 0; } }
     if (rolled > 0 && (rolled -= dt) <= 0 && !hand) go(Math.round(goal));
     const aim = waiting ? cur - 2.4 : goal;
     if (still) { x = aim; v = 0; } else if (dt) {

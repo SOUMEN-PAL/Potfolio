@@ -223,7 +223,7 @@ export default async function (stage, K) {
     g.fillStyle = C.ink; rr(g, 40, 14, 20, 10, 4, C.ink); g.fillStyle = '#fff'; rr(g, 42, 25, 16, 13, 2, '#FFF3C4'); rr(g, 36, 39, 28, 6, 3, C.ink);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(41, 46); g.lineTo(59, 46); g.lineTo(67, 92); g.lineTo(33, 92); g.fill(); g.fillStyle = C.cobalt; g.fillRect(-2, 84, 104, 20); g.restore();
   };
-  const evMap = await tex('s_ev_1'), evSet = await tex('s_ev_3');
+  const [evMap, evSet] = await Promise.all([tex('s_ev_1'), tex('s_ev_3')]);
   const bar = (g, w, c, pad = 34) => { g.fillStyle = c; rr(g, w - pad - 44, 30, 44, 21, 7, c); for (let i = 0; i < 4; i++) rr(g, w - pad - 98 + i * 11, 46 - i * 5, 7, 6 + i * 5, 2, c); };
   /** The clock as large as it goes above a message, whose card starts at `end` px: in two rows, in one, or not at all. */
   const clock = (g, os, w, end) => {
@@ -523,8 +523,8 @@ export default async function (stage, K) {
     d.hit = true; dress(d, job.mode, job); const on = d.takes.includes(job.mode); d.bob.v += 1.5; d.tip.v += 1.1; if (gull.holds(d)) d.pop.x = 0.8; gull.jolt(d);
     if (on) { d.pop.k = 210; d.pop.c = 13; d.pop.to = 1; d.buzz = reduced ? 0 : 0.62; if (reduced && d.prog >= 0) { d.prog = 1; d.setProg(1); } }
   };
-  /** A phone was turned: the cards hang elsewhere on the screens now, and the clocks have to make room for them again. */
-  const redress = () => { for (const d of devs) if (d.hit) { const p = d.prog; dress(d, d.mode, job); if (p >= 0) { d.prog = p; d.setProg(p); } } };
+  /** A phone was turned: the cards hang elsewhere on the screens now, and the clocks have to make room for them again. If there are any: the scene can be there long before it is seen. */
+  const redress = () => { for (const d of devs) if (d.hit && d.mode) { const p = d.prog; dress(d, d.mode, job); if (p >= 0) { d.prog = p; d.setProg(p); } } };
   const finish = () => { shown = true; say(gull.holds() ? 'unmoved' : `delivered,${job.mode}`); keep(); };
   stage.onSet((name, v) => {
     if (name === 'send' && v) send(); else if (name === 'stare' && +v) gull.stare();
@@ -532,8 +532,9 @@ export default async function (stage, K) {
   });
   stage.onTap(() => { if (gull.under()) gull.stare(); else if (stage.pick([grip])) { press.v = 5; send(); } });
   stage.onHover(() => stage.tell('cursor', stage.pointer.inside && (gull.under() || stage.pick([grip])) ? 'pointer' : 'default'));
-  /** The first message leaves by itself, once what it lands on is in view: the window onto the scene is taller than many a browser's. */
+  /** The first message leaves by itself, once what it lands on is in view: the window onto the scene is taller than many a browser's. And once there are words for it: the scene can be there before the page says them. */
   function first() {
+    if (stage.get('title') === undefined) return;
     const top = stage.vh - stage.view * (stage.vh + stage.h), shows = Math.min(top + fleet[1], stage.vh) - Math.max(top + fleet[0], 60);
     if (shows > Math.min(fleet[1] - fleet[0], stage.vh - 60) * 0.8) send(true);
   }

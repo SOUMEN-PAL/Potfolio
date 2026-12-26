@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -591,8 +592,8 @@ private const val ShotHeight = 94f
 private const val ShotGap = 10f
 private val ShotSide = Color(0xFF0F2499)
 
-/** What a phone shows until its picture is there. The scene's phones do the same. */
-private val DullScreen = Color(0xFFDDE1E7)
+/** How much lighter than the chapter's ground a phone's screen is until its picture is there: unpainted, as the toys are (stage/unpainted.js). */
+private const val Unpainted = 0.22f
 
 /**
  * Where the app is in the EV app's store pictures, which show a phone on a page: from edge to edge and down to the foot, as parts
@@ -608,6 +609,9 @@ private fun Shot(screen: Screenshot, name: String, chosen: Boolean, onClick: (()
     val source = remember { MutableInteractionSource() }
     val picked = chosen && onClick != null
     val down = animateFloatAsState(if (picked) 4f else 0f, timed(140))
+    // Compose has an empty one until the file is there. One that is there from the start doesn't fade in.
+    val there = animateFloatAsState(if (image.width > 1) 1f else 0f, timed(250))
+    val clay = lerp(LocalGround.current.ground, Color.White, Unpainted)
     val button = if (onClick == null) {
         Modifier.semantics { role = Role.Image }
     } else {
@@ -632,16 +636,16 @@ private fun Shot(screen: Screenshot, name: String, chosen: Boolean, onClick: (()
                 val edge = 3.dp.toPx()
                 val glass = Rect(edge, edge, size.width - edge, size.height - edge)
                 val inside = Path().apply { addRoundRect(RoundRect(glass, CornerRadius(corner.x - edge))) }
-                clipPath(inside) { picture(image, part, glass) }
+                clipPath(inside) {
+                    if (there.value < 1f) drawRect(clay, glass.topLeft, glass.size)
+                    if (image.width > 1) picture(image, part, glass, there.value)
+                }
             },
     )
 }
 
 /** Fills [to] with the upper end of [part] of the [image], from side to side. */
-private fun DrawScope.picture(image: ImageBitmap, part: Rect, to: Rect) {
-    drawRect(DullScreen, to.topLeft, to.size)
-    // Compose has an empty one until the file is there.
-    if (image.width <= 1) return
+private fun DrawScope.picture(image: ImageBitmap, part: Rect, to: Rect, alpha: Float) {
     val wide = part.width * image.width
     val tall = minOf(wide * to.height / to.width, part.height * image.height)
     drawImage(
@@ -650,6 +654,7 @@ private fun DrawScope.picture(image: ImageBitmap, part: Rect, to: Rect) {
         srcSize = IntSize(wide.roundToInt(), tall.roundToInt()),
         dstOffset = IntOffset(to.left.roundToInt(), to.top.roundToInt()),
         dstSize = IntSize(to.width.roundToInt(), to.height.roundToInt()),
+        alpha = alpha,
         filterQuality = FilterQuality.Medium,
     )
 }

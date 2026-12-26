@@ -123,4 +123,15 @@ class JoiningTest {
         assertEquals(listOf(1, 2, 3), went)
         scope.cancel()
     }
+
+    @Test
+    fun theStageHearsAtOnceWhereThePageIsGoing() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val stage = ToldStage()
+        val page = ToyPageState(stage, ScrollState(0), scope, reduced = false)
+        // The chapter isn't on the page yet, so the way there hasn't begun.
+        page.arrive(ToySection.Shelf)
+        assertEquals(listOf(ToySection.Shelf.id), stage.aims)
+        scope.cancel()
+    }
 }

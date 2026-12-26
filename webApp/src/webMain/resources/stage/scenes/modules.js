@@ -575,7 +575,9 @@ export default async function (stage, K) {
   });
 
   /* ---------- every frame ---------- */
-  const creak = spring(0, 80, 6), arriving = spring(reduced ? 0 : 0.16, 70, 7); stage.onEnter(() => { arriving.to = 0; }); arriving.to = arriving.x;
+  const creak = spring(0, 80, 6), arriving = spring(reduced ? 0 : 0.16, 70, 7); arriving.to = arriving.x; let begun = false;
+  // Whoever has seen it in clay, see scripts/unpainted, finds the drawers settled as they stood there. When the paint is on them they hop once, and the pins pop up.
+  stage.onEnter(() => { arriving.to = 0; if (stage.clay && !reduced) { arriving.v = 1.4; pins.forEach((p) => p.body.animate([{ scale: 0 }, { scale: 1 }], { duration: 500 * K.dev.scale, easing: 'cubic-bezier(.3,1.7,.45,1)' })); } });
   const mtx = new THREE.Matrix4(), cobalt = new THREE.Color(C.cobalt), inkC = new THREE.Color(C.ink);
   /** How far up a part still is: the machine leaves from its top and lands from its foot. */
   const lift = (k, i, n) => { const t = clamp(k * 1.7 - (i / n) * 0.7); return (1 - ease.out(t)) * 13; };
@@ -587,6 +589,7 @@ export default async function (stage, K) {
     const to = mode === 'server' ? 1 : 0; mix = damp(mix, to, 7, dt); if (Math.abs(mix - to) < 0.0005) mix = to;
   }
   const update = (dt, time) => {
+    if (!begun && stage.ready) { begun = true; if (stage.clay) arriving.x = arriving.to = 0; }
     if (look) {
       look = false; const u = stage.pointer.inside && !stage.pointer.down && here[mode] > 0.8 ? under() : {};
       s.hoverMod = u.mod ?? null; s.hoverLayer = u.mod?.layer ?? u.layer ?? null; s.hoverFeat = u.feat?.name ?? null; stage.tell('over', named(u));
