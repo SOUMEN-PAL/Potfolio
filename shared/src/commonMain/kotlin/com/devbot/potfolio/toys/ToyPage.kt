@@ -13,14 +13,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -29,6 +33,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -139,13 +144,37 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
             last = it
         }
     }
-    ReadLast(PageTag, last = ChaptersTag)
-    ForScreenReaders(ChaptersTag, opening = chapterTag(ToySection.Top), links = LinksTag)
+    RestAtStops(page)
     val closePanel = {
         quirks.panelOpen = false
         pip.requestFocus()
         Unit
     }
+    val window = m.height * density
+    val line = 40f * density
+    // The key that is held down: the browser goes on sending it.
+    var down by remember { mutableStateOf<Key?>(null) }
+    fun scrolled(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) {
+            if (event.key == down) down = null
+            return false
+        }
+        val held = event.key == down
+        down = event.key
+        if (event.key == Key.Escape && quirks.panelOpen) {
+            closePanel()
+            return true
+        }
+        val by = keyedScroll(event.key, event.isShiftPressed, window, line) ?: return false
+        // While the page isn't as long as it will be yet, its end would be in the middle.
+        when {
+            joining.atTop && (event.key == Key.MoveEnd || page.held) -> page.whenWhole { page.nudge(by) }
+            joining.atTop || page.whole -> page.nudge(by, held)
+        }
+        return true
+    }
+    ReadLast(PageTag, last = ChaptersTag)
+    ForScreenReaders(ChaptersTag, opening = chapterTag(ToySection.Top), links = LinksTag)
 
     CompositionLocalProvider(LocalQuirks provides quirks, LocalBringIntoViewSpec provides belowNav) {
         Box(
@@ -157,6 +186,8 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
                         while (true) {
                             // On the way down, whoever takes it. This only looks.
                             val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Scroll) page.wheel()
+                            else page.press(event.changes.any { it.pressed }, finger = event.changes.any { it.pressed && it.type != PointerType.Mouse })
                             val at = event.changes.firstOrNull()?.position ?: continue
                             if (event.type == PointerEventType.Exit) continue
                             quirks.pip.watch(at / density)
@@ -169,21 +200,7 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
                     quirks.pip.wake()
                     false
                 }
-                .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    if (event.key == Key.Escape && quirks.panelOpen) {
-                        closePanel()
-                        return@onKeyEvent true
-                    }
-                    val by = keyedScroll(event.key, event.isShiftPressed, m.height * density, 40f * density)
-                        ?: return@onKeyEvent false
-                    // While the page isn't as long as it will be yet, its end would be in the middle.
-                    when {
-                        joining.atTop && (event.key == Key.MoveEnd || page.held) -> page.whenWhole { page.nudge(by) }
-                        joining.atTop || page.whole -> page.nudge(by)
-                    }
-                    true
-                }
+                .onKeyEvent(::scrolled)
                 .landing(keys),
         ) {
             // First for the keyboard, though drawn over the page. ReadLast makes it so for screen readers.
@@ -196,7 +213,13 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
                     Modifier
                         .fillMaxSize()
                         .testTag(ChaptersTag)
-                        .verticalScroll(scroll)
+                        .heldAtStops(page)
+                        .verticalScroll(scroll, flingBehavior = rememberStopFling(page))
+                        // With the focus on something in it, Compose would scroll it by a whole window with these two, past its stops.
+                        .onKeyEvent { event ->
+                            val by = if (event.key == Key.PageDown || event.key == Key.PageUp) keyedScroll(event.key, false, window, line) else null
+                            by != null && event.type == KeyEventType.KeyDown && page.stopsKey(by) && scrolled(event)
+                        }
                         .onGloballyPositioned(place::restore),
                     Arrangement.spacedBy(-m.lap),
                 ) {

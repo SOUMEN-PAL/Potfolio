@@ -25,6 +25,14 @@
 //           "found" | "warmer" he was caught | his key was pressed while something covers him
 //   dialog  "x,y,w,h x,y,w,h" | ""   the dialog's two buttons, in px from the window's top left, while it is up
 let arrived = false; // the opening has played
+// In a narrow window the stack is peeled: its foot stands still, and a swipe lifts the uppermost layer off the next one, tips it towards the
+// reader and takes it away upwards. All in units of the stack.
+//   under, next, gone   the gaps between layers that wait, under the one the page is about, and over it
+//   screen              what the screen goes further than the others: it would show as a thin line under the page's bar
+//   foot                how far the foot is under the middle of the layers' room
+//   room                how high that room is
+//   tip                 how a lifted layer is held, in radians
+const PEEL = { under: 0.26, next: 0.5, gone: 1.52, screen: 0.5, foot: 1.13, room: 3.25, tip: [0.13, 0.25, -0.12] };
 export default async function (stage, K) {
   const { THREE, C, mat, rrect, mesh, box, plate, puck, ball, tube, icon, decal, screenMesh, sheen, bake, buddy, canvasTex, studio, spring, damp, clamp, lerp, map, smooth, ease, FONT } = K;
   const { scene, camera } = stage, V = THREE.Vector3, made = moulds(stage, K);
@@ -181,8 +189,8 @@ export default async function (stage, K) {
   // The tags hang on the layers, front to back.
   const anchors = layers.slice(0, 5).map((g) => { const o = new THREE.Object3D(); g.add(o); return o; }); let tags = [];
   const nameTags = () => { for (const l of tags) { l.el.remove(); stage.labels.splice(stage.labels.indexOf(l), 1); } tags = String(stage.get('names', '')).split('\n').filter(Boolean).slice(0, 5).map((text, i) => stage.label(stage.tag(text), anchors[i], { ax: 0, ay: 0.5, dx: 10 })); };
-  let narrow = false, heroK = 1, stepK = 1, stepY = 0, px = 0, spin = 0, spinV = 0, enter = 9, dist = 9.4, back = 1, view = 1, seen = 1, heroY = 0, hung = [], aside = 0, low = 0, pull = +stage.get('pull', 60), stale = true;
-  const slide = layers.map(() => 0), depth = layers.map(() => 0);
+  let narrow = false, heroK = 1, stepK = 1, peelK = 1, stepY = 0, px = 0, spin = 0, spinV = 0, enter = 9, dist = 9.4, back = 1, view = 1, seen = 1, heroY = 0, hung = [], aside = 0, low = 0, pull = +stage.get('pull', 60), stale = true;
+  const slide = layers.map(() => 0), depth = layers.map(() => 0), share = layers.map(() => 0);
   // Where each step's middle sits on the page: the layers follow these, however tall the words are.
   let mids = [];
   /** 0 at the top of the page, 1 with the first step centred, 2 with the second, and so on. */
@@ -211,7 +219,7 @@ export default async function (stage, K) {
     const words = +stage.get('wordsBottom', head + 0.42 * w), caption = +stage.get('captionTop', h * 0.74), first = head - 4 * line, phone = words + 0.06 * w;
     heroK = Math.min(w * 0.573, 460) * px; heroY = (h / 2 - words) * px - 1.25 * heroK;
     // The layers have the room between the page's bar and the words.
-    const from = 84, to = caption - 14; stepK = Math.min((to - from) * px / 4, w * px / 1.95); stepY = (h / 2 - (from + to) / 2) * px;
+    const from = 84, to = caption - 14; stepK = Math.min((to - from) * px / 4, w * px / 1.95); peelK = Math.min((to - from) * px / PEEL.room, w * px / 1.95); stepY = (h / 2 - (from + to) / 2) * px;
     const right = +stage.get('keysRight', w * 0.67), free = w - right, places = [[w * 0.86, first + line * 2.1], [w * 0.845, first + line * 3.72], [w * 0.075, phone + 0.14 * w], [w * 0.945, phone + 0.02 * w], [right + Math.min(free / 2, 0.17 * w), +stage.get('keysMiddle', head + 0.3 * w)], [w * 0.6, first + line * 2.56], [w * 0.74, first + line * 0.3]];
     extras.forEach((x, i) => { const u = px * (dist - x.p[2]) / dist, [left, down] = places[i]; x.n = [(left - w / 2) * u, (h / 2 - down) * u]; x.u = u; x.small = i === 4 ? clamp((free - 16) / 90, 0, 1) : 1; });
   }
@@ -220,7 +228,7 @@ export default async function (stage, K) {
   stage.onDrag((dx, dy, phase) => { if (phase === 'move') { spin += dx * 0.008; spinV = dx * 0.008; } });
   // In a narrow window the phone comes up with the page, and only when the slider has left is all of it free. It has hardly turned
   // by then, and can be used until it lies down.
-  const UPRIGHT = 0.45;
+  const UPRIGHT = 0.525;
   const appAt = () => { const r = stage.pick([scr]); if (!r?.uv) return -1; const x = r.uv.x * 465, y = (1 - r.uv.y) * 1037 + (mode === 'anr' ? lift : 0); if (mode === 'anr') return x < 40 || x > 425 ? -1 : y > 556 && y < 640 ? 100 : y > 642 && y < 726 ? 101 : -1; if (mode !== 'home') return -1; return apps.findIndex((_, i) => { const c = cell(i); return x > c.x - 8 && x < c.x + c.s + 8 && y > c.y - 8 && y < c.y + c.s + 34; }); };
   const hover = () => { const n = stage.pointer.inside && p < (narrow ? UPRIGHT : 0.06) ? appAt() : -1; if (n !== hot) { hot = n; home.redraw(); stage.tell('cursor', n >= 0 ? 'pointer' : 'grab'); } };
   stage.onHover(hover);
@@ -283,7 +291,7 @@ export default async function (stage, K) {
     // Whoever has seen it in clay finds the phone as it stood there, see scripts/unpainted. The toys fly out when the paint is on it.
     const posed = fresh && stage.ready && !!stage.clay; if (stage.ready) fresh = false; if (posed) { if (enter < 9) settle(); open = 0.6; }
     const vh = stage.vh, y = -stage.top, end = stage.tall - vh; p = Math.max(0, stepAt(y, vh));
-    const n = mids.length, into = smooth(narrow ? map(p, 0.3, 0.64) : map(p, 0.12, 0.85)), out = narrow ? 0 : smooth(map(y, end - vh * 0.3, end));
+    const n = mids.length, into = smooth(narrow ? map(p, 0.35, 0.72) : map(p, 0.12, 0.85)), out = narrow ? 0 : smooth(map(y, end - vh * 0.3, end));
     // In a narrow window no layer comes out before the page has said what they are, with all their names beside them (see StepTrack in OpeningSteps.kt).
     focus = p < (narrow ? 0.86 : 0.55) || (!narrow && y > end - vh * 0.14) ? -1 : clamp(Math.round(p) - 1, 0, n - 1);
     stage.tags.classList.toggle('apart', narrow ? p > 0.5 && p < 0.85 : p > 0.42 && y < end - vh * 0.18); stage.tell('past', p > 0.3 ? '1' : '0'); tags.forEach((l, i) => l.el.classList.toggle('is-on', i === focus));
@@ -291,13 +299,19 @@ export default async function (stage, K) {
     arrive(dt); for (const f of movers) f(t, dt); mood(dt, t); tellKeys(dt);
 
     // How far apart: the visitor's slider at the top, fully open while reading the layers, closed again at the end. A narrow window has no room to
-    // stay so far open, nor a side for the layer to come out to: there it gets more air, and the others stand closer.
+    // stay so far open, nor a side for the layer to come out to: there the ones before it are taken off instead, see PEEL.
     if (enter >= 9 || into > 0) open = damp(open, lerp(lerp(pull / 100, 1, into), 0, out), 9, dt);
-    const gapHero = narrow ? 0.4 : 0.46, gap = lerp(gapHero, narrow ? 0.5 : 0.66, into) * open, air = narrow ? 1.75 : 1.25, rest = narrow ? 0.52 : 1; let z = 0;
-    const zs = layers.map((g, i) => { const h = g.userData.t; z -= h / 2; const at = z; z -= h / 2 + gap * (into > 0.5 && focus >= 0 ? (i === focus || i === focus - 1 ? air : rest) : 1); return at; }), mid = (zs[0] + zs[5]) / 2;
+    const gapHero = narrow ? 0.4 : 0.46, gap = lerp(gapHero, narrow ? 0.5 : 0.66, into) * open, air = 1.25, rest = 1; let z = 0;
+    // In a narrow window they follow the finger all the way from one to the next, so that every bit of a swipe shows. In a wide one they change over halfway.
+    const told = narrow ? smooth(map(p, 0.8, 1)) : into > 0.5 && focus >= 0 ? 1 : 0, about = clamp(p, 1, n) - 1;
+    layers.forEach((_, i) => { share[i] = narrow ? Math.max(0, 1 - Math.abs(about - i)) * told : i === focus ? 1 : 0; });
+    const near = (i) => { const d = i - about; return d < 0 ? lerp(PEEL.next, PEEL.gone + (i ? 0 : PEEL.screen), Math.min(1, -d)) : lerp(PEEL.next, PEEL.under, Math.min(1, d)); };
+    const zs = layers.map((g, i) => { const h = g.userData.t; z -= h / 2; const at = z; z -= h / 2 + (narrow ? lerp(gap, near(i) * open, told) : gap * (told ? (share[i] || share[i + 1] ? air : rest) : 1)); return at; });
+    const mid = lerp((zs[0] + zs[5]) / 2, zs[5] + PEEL.foot, narrow ? told : 0);
     layers.forEach((g, i) => {
-      depth[i] = damp(posed ? zs[i] - mid * lerp(0.62, 1, into) : depth[i], zs[i] - mid * lerp(0.62, 1, into), 9, dt); slide[i] = damp(slide[i], i === focus ? 1 : 0, 7, dt);
+      depth[i] = damp(posed ? zs[i] - mid * lerp(0.62, 1, into) : depth[i], zs[i] - mid * lerp(0.62, 1, into), narrow ? 9 + 9 * told : 9, dt); slide[i] = damp(slide[i], share[i], narrow ? 16 : 7, dt);
       g.position.set(-slide[i] * (narrow ? 0.16 : 0.34), -slide[i] * 0.2, depth[i]);
+      const off = narrow ? smooth(clamp(about - i)) * told : 0; g.rotation.set(PEEL.tip[0] * off, PEEL.tip[1] * off, PEEL.tip[2] * off);
     });
     // At the top a whole turn looks like none, so none is remembered: the layers below lean by a part of this angle, and would come to rest showing their backs.
     if (into === 0) spin -= Math.round(spin / (Math.PI * 2)) * Math.PI * 2;
@@ -312,7 +326,7 @@ export default async function (stage, K) {
     // Pulled wide open, its screen comes out to the left, and would be cut off there: it makes a little room.
     const rises = narrow ? stepY - Math.log1p(Math.exp((stepY - heroY - y * px) / px / 36)) * 36 * px + bob * (1 - into) : lerp(-0.16 - low * 0.22 + bob, -0.05 + pan, into);
     turn.position.set(aside + lerp(narrow ? 0.16 + clamp((open - 0.6) / 0.4) * 0.14 : lerp(1.0, 2.02, wide), narrow ? -0.08 : lerp(0.7, 1.05, wideStep), into), rises, 0);
-    const big = lerp(k, narrow ? stepK : 1.22, into), q = clamp(hit.x, -0.35, 0.45) * (1 - into); turn.scale.set(big * (1 + q * 0.32), big * (1 - q * 0.5), big * (1 + q * 0.32)); turn.visible = !covered;
+    const big = lerp(k, narrow ? lerp(stepK, peelK, told) : 1.22, into), q = clamp(hit.x, -0.35, 0.45) * (1 - into); turn.scale.set(big * (1 + q * 0.32), big * (1 - q * 0.5), big * (1 + q * 0.32)); turn.visible = !covered;
     waves.forEach((w, i) => { const u = (t * 0.5 + i / 3) % 1; w.scale.setScalar(0.09 + u * 0.23); w.material.opacity = (1 - u) * 0.9 * smooth(map(open, 0.12, 0.5)); w.visible = open > 0.12 && into > 0.2; });
     for (const x of extras) {
       if (enter > POP + 0.03 + x.i * 0.035) x.s.to = 1; const e = x.s.step(dt), f = 1 + (x.p[2] + 2) * 0.18;

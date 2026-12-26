@@ -20,6 +20,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -63,7 +64,7 @@ class ToyPageState(
     val stage: Stage,
     val scroll: ScrollState,
     private val scope: CoroutineScope,
-    private val reduced: Boolean,
+    internal val reduced: Boolean,
 ) {
     /** Kept up to date by the page. It changes with the browser's zoom, and on another screen. */
     var density by mutableFloatStateOf(1f)
@@ -150,12 +151,64 @@ class ToyPageState(
     /** The page is on its way to a chapter, or a key's step on. */
     internal val gliding: Boolean get() = glide?.isActive == true
 
-    /** Where the page is, or where it is on its way to. */
-    internal val bound: Int get() = if (gliding) goal else scroll.value
+    /** Where a swipe is taking the page. */
+    private var carried: Int? = null
 
-    /** Moves the page [by] so many pixels, as a key does. One pressed again before the page is there adds to it. */
-    fun nudge(by: Float) {
-        glideTo((bound + by).roundToInt(), millis = 180)
+    /** Where the page is, or where it is on its way to. */
+    internal val bound: Int get() = if (gliding) goal else carried ?: scroll.value
+
+    /** Where the page comes to rest while a chapter shows one thing after the other in one place. Null while none does. */
+    internal val stops: Stops? get() = stopsNow()
+    internal var stopsNow: () -> Stops? = { null }
+
+    /** Something is held down on the page, and where the page was when that began. */
+    internal var pressed by mutableStateOf(false)
+        private set
+    internal var touch = Touch(0f)
+        private set
+
+    internal val heading = Heading(scroll.value)
+
+    /** The page was last moved by a wheel, and no finger was on it since. */
+    internal var wheeled = false
+        private set
+
+    /** Something is [down] on the page now, or nothing any more. Only a [finger] moves it: a mouse's key does not, right after its wheel. */
+    internal fun press(down: Boolean, finger: Boolean) {
+        if (down && !pressed) touch = Touch(scroll.value.toFloat(), to = bound.toFloat())
+        if (down && finger) wheeled = false
+        pressed = down
+    }
+
+    internal fun wheel() {
+        wheeled = true
+    }
+
+    /**
+     * Has [move] take the page to [y] at the end of a swipe. What Compose does for screen readers may end that halfway, see [slack].
+     * Then it glides the rest, unless it was the reader who stopped it or sent the page somewhere else.
+     */
+    internal suspend fun carriedTo(y: Int, move: suspend () -> Unit) {
+        carried = y
+        var there = false
+        try {
+            move()
+            there = true
+        } finally {
+            carried = null
+            if (!there && !pressed && !wheeled && !gliding) glideTo(y)
+        }
+    }
+
+    /**
+     * Moves the page [by] so many pixels, as a key does, or on to the next of its [stops]. One pressed again before the page is there
+     * adds to it. One that is [held] down waits at each of the stops, or it would be past them all in no time.
+     */
+    fun nudge(by: Float, held: Boolean = false) {
+        val at = bound.toFloat()
+        if (held && gliding && stops?.has(at) == true) return
+        val stop = stops?.takeIf { abs(by) <= it.window }?.next(at, at + by)
+        if (stop != null) glideTo(stop.roundToInt(), millis = 320) else glideTo((at + by).roundToInt(), millis = 180)
     }
 
     /** Moves the page to [y] as a browser does when a link leads there. */
@@ -163,14 +216,39 @@ class ToyPageState(
 
     fun glideTo(y: Int, millis: Int, easing: Easing = EaseInOut) {
         goal = y.coerceIn(0, scroll.maxValue)
+        stay = null
         glide?.cancel()
         glide = scope.launch { if (reduced) scroll.scrollTo(goal) else scroll.glideTo(goal, millis, easing) }
     }
 
+    /** A key that moves the page [by] so much is one for its [stops], where it is now. */
+    internal fun stopsKey(by: Float): Boolean {
+        val stops = stops ?: return false
+        val at = bound.toFloat()
+        return gliding && stops.has(at) || stops.next(at, at + by) != null
+    }
+
+    /** Moves the page to [y] for something to be seen there. It stays, though that may be between two of its [stops]. */
+    internal fun glideToSee(y: Int) {
+        glideTo(y)
+        stay = goal
+    }
+
+    private var stay: Int? = null
+    internal fun staysAt(y: Int): Boolean = stay?.let { abs(y - it) < slack } == true
+
+    /**
+     * Fewer pixels than this are no move of anybody's. While the page moves, Compose sets its element for screen readers to where the
+     * page is about once a second. That knows no parts of a dp, and the page is moved by what is missing.
+     */
+    internal val slack: Float get() = maxOf(density, 2f)
+
     /** Is at [y] from now on, and no longer on its way to anywhere. */
     internal fun jumpTo(y: Int) {
         glide?.cancel()
+        stay = null
         scroll.dispatchRawDelta((y - scroll.value).toFloat())
+        heading.put(scroll.value)
     }
 }
 
