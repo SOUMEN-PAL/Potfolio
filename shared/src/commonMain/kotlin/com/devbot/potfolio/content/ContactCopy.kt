@@ -18,7 +18,7 @@ object ContactCopy {
 
     /** What the chapter's scene shows, for those who can't see it. */
     const val PileScene = "A toy box of parts left over from this page: phones, a lighthouse, a bell, a charging plug, a padlock, " +
-        "a rubber duck and more. The Shake the box button throws them about."
+        "a rubber duck and more, with a cloud floating over them. The Shake the box button throws them about."
 
     /** On the box. */
     const val Tape = "Parts left over."

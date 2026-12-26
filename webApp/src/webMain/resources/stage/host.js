@@ -32,7 +32,7 @@
         shelf: ['shelf-front', 'shelf-letters', 'carrot', 'carrot-shape', '../clay'],
         story: ['robot', 'robot-shape', '../moulded', '../clay'],
         notes: ['duck', 'duck-shape', 'paper', 'paper-shape', '../clay'],
-        contact: ['duck', 'duck-shape', 'car', 'car-shape', 'paper', 'paper-shape', '../clay', 'contact-piles'],
+        contact: ['duck', 'duck-shape', 'car', 'car-shape', 'paper', 'paper-shape', 'cloud', 'cloud-shape', '../clay', 'contact-piles'],
     };
     // The addresses that aren't a chapter's own name, and the chapter where each leads: see toyPlace() in ToyAddresses.kt.
     const elsewhere = new Map(Object.entries({
