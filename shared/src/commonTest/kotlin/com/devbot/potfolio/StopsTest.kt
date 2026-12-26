@@ -111,6 +111,30 @@ class StopsTest {
     }
 
     @Test
+    fun aLongSlowDragFromTheFirstScreenMeetsTheSentenceToo() {
+        for (track in phones) {
+            val stops = track.stops()
+            val further = track.sentence + (stops.places[1] - track.sentence) * 0.4f
+            for (at in listOf(track.sentence + 2, further)) for (from in listOf(stops.door, stops.door * 0.6f)) {
+                assertEquals(track.sentence, stops.after(Touch(from), at, natural = at), "from $from to $at in ${track.window}")
+            }
+        }
+    }
+
+    /** Down past the first screen's end, and a little back: not all the way to the top. */
+    @Test
+    fun aFingerThatTurnsRoundThereStaysOnTheFirstScreen() {
+        for (track in phones) {
+            val stops = track.stops()
+            for (from in listOf(stops.door, stops.door - 50)) {
+                assertEquals(stops.door, stops.after(Touch(from), at = stops.door + 36, natural = stops.door + 16))
+                assertNull(stops.after(Touch(from), at = stops.door + 36, natural = stops.door - 24))
+            }
+            assertEquals(0f, stops.after(Touch(0f), at = stops.door + 36, natural = stops.door + 16))
+        }
+    }
+
+    @Test
     fun aSlowPullOfTheLastLayerPutsItInPlace() {
         val last = phone.places.last()
         for (from in listOf(last + 49, last + 300)) assertEquals(last, phone.after(Touch(from), at = last + 10, natural = last - 5))
@@ -307,6 +331,15 @@ class StopsTest {
             swipe.cancel()
             assertEquals(if (finger) 1_000 else 1_400, bound)
         }
+    }
+
+    /** A tap may stop a glide and end as a swipe. Two that move the page at once would take it too far. */
+    @Test
+    fun aSwipeTakesOverFromAGlide() = page(at = 1_000) { scope ->
+        glideTo(1_400)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { carriedTo(1_400) { awaitCancellation() } }
+        assertFalse(gliding)
+        assertEquals(1_400, bound)
     }
 
     /** A key or a link takes the page from under a swipe that is still coming to rest. It goes where that leads. */

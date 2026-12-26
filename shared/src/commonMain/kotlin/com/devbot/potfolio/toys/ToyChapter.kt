@@ -189,6 +189,8 @@ class ToyPageState(
      * Then it glides the rest, unless it was the reader who stopped it or sent the page somewhere else.
      */
     internal suspend fun carriedTo(y: Int, move: suspend () -> Unit) {
+        // Two that move the page would take it too far.
+        glide?.cancel()
         carried = y
         var there = false
         try {

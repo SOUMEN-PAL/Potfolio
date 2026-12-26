@@ -111,6 +111,8 @@ internal data class Stops(
 
     private fun up(touch: Touch, at: Float, natural: Float): Float? {
         if (at <= door || (natural > end && (at > last + spare || seen(touch.to) > last + hair))) return null
+        // The same here, and the first screen has more than its top to go back to.
+        if (onFirst(touch.to)) return door.takeIf { natural > it }
         if (at > maxOf(touch.at, touch.to) + hair) return all.last { it <= seen(touch.to) + hair }
         val next = over(touch) ?: return null
         return if (at > next - spare) next else all.last { it < at }
@@ -130,10 +132,13 @@ internal data class Stops(
         }
         val from = seen(touch.to)
         // It began somewhere on the first screen. As much as still shows of that may stay.
-        if (from > top + hair && from <= door) return if (at - from > (over - from) * Meant) over else door
+        if (onFirst(from) && at < places.first()) return if (at - from > (over - from) * Meant) over else door
         val meant = if (abs(from - under) <= hair) Meant else if (abs(from - over) <= hair) 1 - Meant else 0.5f
         return if (at - under > step * meant) over else under
     }
+
+    /** Somewhere on the first screen, and not at its top. */
+    private fun onFirst(y: Float): Boolean = y > top + hair && y <= door
 
     private fun nearest(y: Float): Float = all.minBy { abs(it - y) }
 
