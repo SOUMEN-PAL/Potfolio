@@ -478,7 +478,7 @@ export default async function (stage, K) {
   const cloud = await (async () => {
     const SIZE = 0.66, b = world.add(PUFFS.map(([x, y, z, r]) => ({ k: 'cap', h: 0, r: r * SIZE, at: [x * SIZE, y * SIZE, z * SIZE] }))); b.ghost = b.mute = true; world.pin(b, true); await stage.rest();
     const cotton = cloudParts('#FFFFFF', '#F2CDBB', { fine: 0.6, much: 2, glow: 0.22 }), m = mesh(...cotton, { receive: false }), soft = G(m), g = G(soft); m.add(fluff(cotton)); m.scale.setScalar(SIZE); m.position.set(-b.com[0], -b.com[1], -b.com[2]); scene.add(g); await stage.rest();
-    return { name: 'cloud', says: 'cloud', g, soft, b, home: new V3(), v: new V3(), sq: spring(1, 130, 7), t: 0, sway: 0, lean: 0, due: 0, slept: true, shade: new V3() };
+    return { name: 'cloud', says: 'cloud', g, soft, b, home: new V3(), v: new V3(), sq: spring(1, 130, 7), t: 0, sway: 0, lean: 0, due: 0, slept: true, late: 0, ask: 0, shade: new V3() };
   })();
   world.ready();
 
@@ -755,8 +755,8 @@ export default async function (stage, K) {
     return best.length ? best.reduce((p, q) => (q.cost < p.cost ? q : p)) : { x: 0, y: roof(0), z: 0, cost: 9 };
   }
   /** Puts it there at rest. */
-  function hang(at) { const { b, home, v } = cloud; home.copy(at); [b.x, b.y, b.z] = home; v.set(0, 0, 0); cloud.t = cloud.sway = cloud.lean = cloud.due = 0; b.on = cloud.slept = true; world.frame(b); drawCloud(1); sun.shadow.needsUpdate = true; }
-  function drawCloud(s) { const { b, g, soft, t, sway } = cloud, w = 1 / Math.sqrt(s); if (g.visible !== b.on) show(cloud, b.on); g.position.set(b.x, b.y, b.z); g.rotation.set(0, sway * 0.16 * Math.sin(t * 0.37), cloud.lean); soft.scale.set(w, s, w); }
+  function hang(at) { const { b, home, v } = cloud; home.copy(at); [b.x, b.y, b.z] = home; v.set(0, 0, 0); cloud.t = cloud.sway = cloud.lean = cloud.due = cloud.late = 0; b.on = cloud.slept = true; world.frame(b); drawCloud(1); sun.shadow.needsUpdate = true; }
+  function drawCloud(s) { const { b, g, soft, t, sway } = cloud, w = 1 / Math.sqrt(s); if (g.visible !== b.on) show(cloud, b.on); g.position.set(b.x, b.y, b.z); if (b === raised.b && raised.k > 1e-4) g.position.lerp(camera.position, raised.k); g.rotation.set(0, sway * 0.16 * Math.sin(t * 0.37), cloud.lean); soft.scale.set(w, s, w); }
   /** Nobody has stirred since then: after a while the air stands still, and the page has nothing to draw. */
   let stirred = 0, aired = 0; const LULL = 75;
   /** The air moves the cloud, and so does whatever comes through. Runs once a frame, on its own clock, as the scene's stands still while the pile sleeps. 0: it is still, 1: it drifts, 2: more than that. */
@@ -772,10 +772,14 @@ export default async function (stage, K) {
     if (held) { const { at } = held; x = held.x - at[0]; y = held.y - at[1]; z = held.z - at[2]; k = 150; drag = 19; if (Math.hypot(v.x, v.y) > 7) rain(2, 0.1); }
     else if (cheering) { const e = envl.b, side = Math.sign(b.x - e.x) || 1, need = b.hi[0] + 1; if (Math.abs(x - e.x) < need && Math.abs(y - e.y) < 1.2) x = Math.abs(e.x + side * need) < wide(z) ? e.x + side * need : e.x - side * need; } // The envelope is to be read.
     if (reduced && !held) { drag = 5.4; }
+    // The parts can hold it back, or lie on it. Then it goes through them: in the hand before them all, see pass(), and else to where there is air now, till it is there.
+    if (held && !held.front) { held.late = shows(b, b.x, b.y, b.z, b.R) < 0.5 ? (held.late ?? 0) + dt : 0; if (held.late > 0.2) held.front = true; }
+    const far = Math.hypot(x - b.x, y - b.y, z - b.z); c.late = held ? (held.front ? 1 : 0) : far < 0.35 && (c.late < 0.6 || world.asleep || sunk(b.x, b.y, b.z) < 0.1) ? 0 : v.length() < 0.8 * far || c.late > 0.6 ? c.late + dt : c.late;
+    if (!held && c.late > 0.6 && now > c.ask) { c.ask = now + 0.8; home.copy(nook(home)); }
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     for (let i = 0; i < n; i++) {
       v.x += (k * (x - b.x) - drag * v.x) * h; v.y += (k * (y - b.y) - drag * v.y) * h; v.z += (k * (z - b.z) - drag * v.z) * h; v.clampLength(0, 14); b.x += v.x * h; b.y += v.y * h; b.z += v.z * h;
-      let px = 0, py = 0, pz = 0; const give = held ? 0.12 : 0.3; sunk(b.x, b.y, b.z, (q, d, a, e, f) => { px += a * d * give; py += e * d * give; pz += f * d * give; const into = (v.x - q.vx) * a + (v.y - q.vy) * e + (v.z - q.vz) * f; if (into < 0) { const back = Math.min(4, -into) * (held ? 0.1 : 0.45); v.x += a * back; v.y += e * back; v.z += f * back; if (into < -3 && c.sq.x > 0.8) c.sq.v = Math.min(c.sq.v, -4); } });
+      let px = 0, py = 0, pz = 0; const give = held ? 0.12 : 0.3; if (c.late < 0.6) sunk(b.x, b.y, b.z, (q, d, a, e, f) => { px += a * d * give; py += e * d * give; pz += f * d * give; const into = (v.x - q.vx) * a + (v.y - q.vy) * e + (v.z - q.vz) * f; if (into < 0) { const back = Math.min(4, -into) * (held ? 0.1 : 0.45); v.x += a * back; v.y += e * back; v.z += f * back; if (!reduced && into < -3 && c.sq.x > 0.8) c.sq.v = Math.min(c.sq.v, -4); } });
       const m = Math.hypot(px, py, pz), s = m > 0.05 ? 0.05 / m : 1; b.x += px * s; b.y += py * s; b.z += pz * s;
       const w = Math.max(0, wide(b.z)); if (Math.abs(b.x) > w) { b.x = Math.sign(b.x) * w; v.x *= -0.4; } if (!c.due && b.y > roof(b.z) + 0.1) { b.y = roof(b.z) + 0.1; v.y = Math.min(0, v.y); } if (b.y < 0.1 - b.lo[1]) { b.y = 0.1 - b.lo[1]; v.y = Math.abs(v.y) * 0.4; }
     }
