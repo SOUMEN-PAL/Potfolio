@@ -4,6 +4,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.scale
@@ -30,12 +33,33 @@ internal fun Modifier.softShadow(shape: Shape, shadow: Shadow): Modifier = drawW
         blendMode = shadow.blendMode,
     )
     val painter = DropShadowPainter(Small(shape), small)
+    val color = toNothing(shadow.color)
     onDrawBehind {
-        scale(Larger, Offset.Zero) { with(painter) { draw(size / Larger) } }
+        scale(Larger, Offset.Zero) { with(painter) { draw(size / Larger, colorFilter = color) } }
     }
 }
 
 private const val Larger = 4f
+
+/**
+ * The shadow's color. Compose's blur ends where a twentieth of the shadow is still there, and that is a line on anything white
+ * behind it. So this takes as much away everywhere, and makes up for it where the shadow is dark.
+ */
+private fun toNothing(color: Color): ColorFilter {
+    val more = color.alpha / (1f - Rest)
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                0f, 0f, 0f, 0f, color.red * 255f,
+                0f, 0f, 0f, 0f, color.green * 255f,
+                0f, 0f, 0f, 0f, color.blue * 255f,
+                0f, 0f, 0f, more, -Rest * more * 255f,
+            ),
+        ),
+    )
+}
+
+private const val Rest = 0.056f
 
 /** The [shape] for a size that many times smaller. */
 private class Small(private val shape: Shape) : Shape {

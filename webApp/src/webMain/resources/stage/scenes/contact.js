@@ -1,4 +1,5 @@
-// The Contact chapter: a toy box. Parts of every other chapter drop out from behind the panel and pile up in it, over Pip.
+// The Contact chapter: a toy box. Parts of every other chapter drop out from behind the panel and pile up in it, over Pip. Only the cloud
+// from Beacon stays up in the air.
 //
 // The page sets on "contact". All px are from the window's top left; the window reaches from the panel's top to the chapter's end:
 //   panel   "left,right,foot": where the panel is, with its lower edge. Parts come out from behind it, and nothing gets over it
@@ -26,6 +27,8 @@ import { mergeGeometries } from '../three/BufferGeometryUtils.js';
 import { duckParts, EYE, EYE_SIZE } from './duck.js';
 import { carShell, carLamps, wheelParts, lens, lid as portLid, join, AXLES, WHEEL, LAMP, OUT, PORT } from './car.js';
 import { balled, geometry, draft } from './paper.js';
+import { cloudParts, fluff } from './cloud.js';
+import { PUFFS } from './cloud-shape.js';
 import { PILES } from './contact-piles.js';
 
 /* ================================================= physics ================================================= */
@@ -180,7 +183,7 @@ class World {
     // Soft contacts: overlap is eased out at a capped speed, then the push is taken back out of the velocity by the plain pass.
     const om = 2 * Math.PI * 26, a1 = 20 + STEP * om, a2 = STEP * om * a1, a3 = 1 / (1 + a2), rate = om / a1, r = this.rows, cp = this.cp;
     for (let it = 0; it < n; it++) {
-      if (this.held) this.pull();
+      if (this.held && !this.held.b.fixed) this.pull();
       for (let q = 0; q < this.nc; q++) {
         const c = it & 1 ? this.nc - 1 - q : q, o = c * 48, A = this.ca[c], B = this.cb[c], a = A * 6, b = B * 6, d = this.cd[c], i = c * 3, lim = this.mu[c] * cp[i];
         for (let k = 1; k < 3; k++) { const u = o + k * 16, was = cp[i + k], now = Math.min(lim, Math.max(-lim, was - r[u + 15] * this.rel(u, a, b))); cp[i + k] = now; if (now !== was) this.push(u, A, B, now - was); }
@@ -241,15 +244,15 @@ class World {
 /* ================================================= the stage ================================================= */
 /**
  * The start number of the first pile in common windows: [width, height, number]. Each was picked from a few hundred: the duck, the app's tile and some screens
- * face the visitor, Pip looks out, the panel cuts nothing, no part comes out through a screen, and Copy finds the envelope a good place. Any other window takes the one of the window most like it, and the width counts most.
+ * face the visitor, Pip looks out, the panel cuts nothing, no part comes out through a screen, there is air for the cloud, and Copy finds the envelope a good place. Any other window takes the one of the window most like it, and the width counts most.
  */
 const SEEDS = [
     [320, 568, 74], [360, 740, 85], [375, 812, 259], [390, 844, 43], [393, 852, 14], [402, 874, 23], [412, 915, 43], [414, 896, 185], [430, 932, 20], [480, 800, 431], [600, 960, 37],
     [667, 375, 370], [720, 450, 92], [740, 360, 37], [744, 1133, 370], [768, 1024, 154], [820, 1180, 376], [834, 1194, 111], [844, 390, 308], [896, 414, 80], [901, 700, 296], [915, 412, 376],
-    [932, 430, 40], [950, 1000, 438], [1000, 900, 12], [1024, 768, 192], [1024, 1366, 12], [1073, 937, 4], [1100, 800, 271], [1180, 740, 420], [1180, 820, 6], [1194, 834, 86], [1200, 900, 197],
-    [1280, 665, 263], [1280, 720, 407], [1280, 800, 148], [1280, 900, 49], [1366, 650, 296], [1366, 768, 145], [1440, 789, 388], [1440, 800, 84], [1440, 900, 185], [1512, 860, 240], [1512, 982, 19],
-    [1536, 730, 308], [1536, 864, 444], [1600, 900, 80], [1680, 920, 147], [1680, 1050, 27], [1728, 995, 505], [1728, 1000, 98], [1728, 1117, 240], [1920, 945, 197], [1920, 953, 440], [1920, 1080, 98],
-    [1920, 1200, 444], [2048, 1152, 503], [2560, 1300, 49], [2560, 1440, 80], [3440, 1440, 438],
+    [932, 430, 40], [950, 1000, 438], [1000, 900, 12], [1024, 768, 192], [1024, 1366, 166], [1073, 937, 4], [1100, 800, 271], [1180, 740, 234], [1180, 820, 6], [1194, 834, 86], [1200, 900, 197],
+    [1280, 665, 75], [1280, 720, 98], [1280, 800, 83], [1280, 900, 49], [1366, 650, 164], [1366, 768, 109], [1440, 789, 94], [1440, 800, 206], [1440, 900, 185], [1512, 860, 143], [1512, 982, 61],
+    [1536, 730, 77], [1536, 864, 120], [1600, 900, 185], [1680, 920, 176], [1680, 1050, 135], [1728, 995, 144], [1728, 1000, 98], [1728, 1117, 240], [1905, 950, 144], [1920, 945, 121], [1920, 953, 21], [1920, 1080, 156],
+    [1920, 1200, 444], [2048, 1152, 60], [2560, 1300, 27], [2560, 1440, 80], [3440, 1440, 438],
 ];
 const seedFor = (w, h) => { const off = ([a, b]) => Math.abs(w - a) * 8 + Math.abs(h - b); return SEEDS.reduce((p, q) => (off(q) < off(p) ? q : p))[2]; };
 const S_ = [53, 109.2, 39, 107.4, 26, 103.4, 17, 98.3, 12.4, 94, 7.9, 87, 5.9, 80, 5.8, 71, 7.9, 63, 16, 53.6, 28, 47.8, 42, 44.7, 77, 40.3, 85, 38.3, 90.7, 33.7, 89.4, 29, 84, 24.7, 77, 22.6, 64, 21.6, 50, 22.6, 38, 26.9, 28, 36.7, 1, 28.9, 11, 14.4, 24, 5.5, 35, 1.7, 47, -0.4, 67, -1.2, 79, -0.3, 93, 2.6, 103, 6.7, 109.5, 11, 116, 18.2, 119.4, 26, 120.4, 35, 118.5, 45, 111, 55.1, 99, 61.4, 86, 64.4, 42, 70.6, 38, 72.7, 35.6, 76, 36.7, 81, 42, 84.2, 52, 86.2, 74, 85.3, 84, 82.1, 94, 72.5, 119.5, 81, 110, 94.5, 96, 103.5, 76, 108.5];
@@ -295,28 +298,6 @@ export default async function (stage, K) {
   const hoop = (R, r, color, { at, rot, arc = TAU, seg = 28, m = null } = {}) => mesh(new THREE.TorusGeometry(R, r, r > 0.1 ? 16 : 10, seg, arc), m ?? pl(color), { at, rot });
   const pipe = (pts, r, color, { seg = 20, m = null, sides = 10 } = {}) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), seg, r, sides), m ?? pl(color));
   const FLAT = [Math.PI / 2, 0, 0];
-  /* One-piece soft toys: a few eggs melted together, under a net of small squares whose corners are then pulled onto the true skin. */
-  const melt2 = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-  const egg = (x, y, z, cx, cy, cz, rx, ry, rz) => { x -= cx; y -= cy; z -= cz; const a = Math.hypot(x / rx, y / ry, z / rz), b = Math.hypot(x / rx / rx, y / ry / ry, z / rz / rz); return b < 1e-6 ? -Math.min(rx, ry, rz) : (a * (a - 1)) / b; };
-  /** f is the distance to the skin, lo and hi the corners of a box around it, s the size of a square. */
-  async function melt(f, lo, hi, s, color) {
-    let from = performance.now(); const breathe = async () => { if (performance.now() - from > 5) { await stage.rest(); from = performance.now(); } };
-    const [nx, ny, nz] = lo.map((a, i) => Math.ceil((hi[i] - a) / s) + 1), D = new Float32Array(nx * ny * nz), id = new Int32Array(D.length), P = [], I = [], at = (i, j, k) => i + nx * (j + ny * k);
-    for (let k = 0; k < nz; k++, await breathe()) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[at(i, j, k)] = f(lo[0] + i * s, lo[1] + j * s, lo[2] + k * s);
-    for (let k = 0; k < nz - 1; k++, await breathe()) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { // One corner in every cell the skin runs through.
-      let n = 0, x = 0, y = 0, z = 0; const cross = (a, b, c, u, v, w) => { const p = D[at(i + a, j + b, k + c)], q = D[at(i + a + u, j + b + v, k + c + w)]; if (p < 0 === q < 0) return; const t = p / (p - q); x += a + u * t; y += b + v * t; z += c + w * t; n++; };
-      for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { cross(0, a, b, 1, 0, 0); cross(a, 0, b, 0, 1, 0); cross(a, b, 0, 0, 0, 1); }
-      if (n) { id[at(i, j, k)] = P.length / 3; P.push(lo[0] + (i + x / n) * s, lo[1] + (j + y / n) * s, lo[2] + (k + z / n) * s); }
-    }
-    const quad = (a, b, c, d, flip) => (flip ? I.push(a, c, b, a, d, c) : I.push(a, b, c, a, c, d));
-    for (let k = 1; k < nz - 1; k++, await breathe()) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-      const o = D[at(i, j, k)] < 0, v = (a, b, c) => id[at(i - a, j - b, k - c)];
-      if (o !== D[at(i + 1, j, k)] < 0) quad(v(0, 1, 1), v(0, 0, 1), v(0, 0, 0), v(0, 1, 0), !o); if (o !== D[at(i, j + 1, k)] < 0) quad(v(1, 0, 1), v(1, 0, 0), v(0, 0, 0), v(0, 0, 1), !o); if (o !== D[at(i, j, k + 1)] < 0) quad(v(1, 1, 0), v(0, 1, 0), v(0, 0, 0), v(1, 0, 0), !o);
-    }
-    const N = new Float32Array(P.length), e = 0.004;
-    for (let i = 0; i < P.length; i += 3, i % 96 || await breathe()) for (let r = 0; r < 3; r++) { const [x, y, z] = [P[i], P[i + 1], P[i + 2]], a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1, d = r < 2 ? f(x, y, z) * 0.95 : 0; N[i] = a / l; N[i + 1] = b / l; N[i + 2] = c / l; P[i] -= N[i] * d; P[i + 1] -= N[i + 1] * d; P[i + 2] -= N[i + 2] * d; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return mesh(g, pl(color));
-  }
 
   /* ---------- one printed sheet for every label and app icon ---------- */
   const [icoEv, icoOps] = await icons, A = 1024, cells = {};
@@ -451,7 +432,6 @@ export default async function (stage, K) {
     const matt = plastic.clone(); matt.roughness = 0.68; matt.clearcoat = 0.02; t.g.traverse((o) => { if (o.material === plastic) o.material = matt; }); return t; // soft vinyl and rubber, as in Apps. A trace of coat keeps it on the shader that the others use
   }
   function buoy() { const g = G(); for (let i = 0; i < 8; i++) g.add(hoop(0.52, i % 2 ? 0.208 : 0.2, i % 2 ? C.cobalt : C.white, { rot: [0, 0, (i / 8) * TAU + 0.12], arc: TAU / 8, seg: 12 })); return toy('lifebuoy', g, [{ k: 'tor', R: 0.52, r: 0.2 }], { face: 1, density: 0.8 }); }
-  async function cloud() { const l = [[-0.5, -0.1, 0, 0.3], [-0.12, 0.12, 0, 0.44], [0.34, 0.02, 0, 0.36], [0.66, -0.12, 0, 0.26]]; return toy('cloud', G(await melt((x, y, z) => l.reduce((d, [a, b, c, r]) => melt2(d, Math.hypot(x - a, y - b, z - c) - r, 0.1), 9), [-0.88, -0.48, -0.5], [1, 0.64, 0.5], 0.068, C.sky)), l.map(([x, y, z, r]) => ({ k: 'cap', h: 0, r, at: [x, y, z] })), { face: 1.2, up: 1.4, density: 0.6, low: 0.06 }); }
   function toggle() {
     const w = 1.5, h = 0.82, k = drum(0.29, 0.2, 0.07, C.white, { rot: FLAT, seg: 28 }), kg = new THREE.Group(); kg.add(k); const knob = fuse(kg).children[0]; knob.userData.keep = true;
     const t = toy('switch', G(plate(w, h, 0.26, h / 2, C.ink, { bev: 0.07, seg: 3 }), plate(w - 0.18, h - 0.18, 0.03, (h - 0.18) / 2, C.butter, { at: [0, 0, 0.125], bev: 0.01 }), knob), [{ k: 'box', hx: w / 2 - 0.4, hy: 0.02, hz: 0.06, r: 0.02 }, ...[-1, 1].map((s) => ({ k: 'turn', P: [0, -0.13, 0.38, -0.13, 0.41, -0.08, 0.41, 0.13, 0.3, 0.2, 0, 0.2], at: [s * 0.34, 0, 0], rot: FLAT }))], { face: 1, up: 0.3, density: 1.2 }), s = spring(0.34, 260, 19);
@@ -475,11 +455,11 @@ export default async function (stage, K) {
   /* In order of importance: small boxes get the first of these. */
   const make = [
     () => cube('L1', C.pink), () => cube('L5', C.lilac), () => phone('habito', C.butter, C.ink), rune, envelope, lighthouse, () => letter('S', S_, [], C.ink), car, bell, duck, () => phone('quotify', C.white, C.ink), plug, () => letter('P', P_, [PH], C.white), bolt, padlock, () => capsule(C.white, C.cobalt), stamp, paper,
-    key, buoy, () => phone('country_quiz', C.cobalt, C.white), stairs, hat, () => cube('L7', C.cobalt), () => tile('ev', C.white), () => phone('veggito', C.lilac, C.ink), toggle, cloud, equals, pencil, () => phone('stock_up', C.sky, C.cobalt), () => tile('ops', C.sky), () => capsule(C.pink, C.white), () => phone('ops', C.pink, C.white),
+    key, buoy, () => phone('country_quiz', C.cobalt, C.white), stairs, hat, () => cube('L7', C.cobalt), () => tile('ev', C.white), () => phone('veggito', C.lilac, C.ink), toggle, equals, pencil, () => phone('stock_up', C.sky, C.cobalt), () => tile('ops', C.sky), () => capsule(C.pink, C.white), () => phone('ops', C.pink, C.white),
   ];
   for (const f of make) { await f(); await stage.rest(); }
   // Bulky things land first and make the ground; the ones worth reading land on top.
-  const FIRST = ['L1', 'L5', 'car', 'lighthouse', 'phone', 'stairs', 'helmet', 'lifebuoy', 'cloud', 'stamp', 'pencil', 'pill', 'L7', 'switch', 'padlock', 'bell', 'plug', 'key', 'ops', 'P', 'bolt', 'ev', 'equals', 'S', 'bluetooth', 'paper', 'envelope', 'duck'];
+  const FIRST = ['L1', 'L5', 'car', 'lighthouse', 'phone', 'stairs', 'helmet', 'lifebuoy', 'stamp', 'pencil', 'pill', 'L7', 'switch', 'padlock', 'bell', 'plug', 'key', 'ops', 'P', 'bolt', 'ev', 'equals', 'S', 'bluetooth', 'paper', 'envelope', 'duck'];
   const order = toys.map((t, i) => i).sort((a, b) => FIRST.indexOf(toys[a].name) - FIRST.indexOf(toys[b].name) || a - b);
   /* ================================================= Pip ================================================= */
   /* One big Pip sits at the bottom of the box before anything falls. For every chapter he was found in, a small one joins the pile. */
@@ -491,6 +471,15 @@ export default async function (stage, K) {
   const kk = R2 / 0.34, limb = (r, c, at2, s, seg = 14) => { const m = orb(r * kk, c, at2.map((v) => v * kk), seg); m.scale.set(...s); return m; };
   const crowd = (geo, material, cast) => { const m = new THREE.InstancedMesh(geo, material, kids.length); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new V3(), 99); m.count = 0; scene.add(m); return m; }, welded = (...m) => fuse(G(...m)).children[0].geometry;
   const kidSkin = crowd(K.die(R2, 8), K.pipSkin(), true), kidFeet = crowd(welded(...[-1, 1].map((s) => limb(0.105, C.ink, [s * 0.14, -0.29, 0.06], [1, 0.62, 1.35]))), plastic, true), kidEyes = crowd(welded(...[-1, 1].flatMap((s) => { const l = limb(0.0185, C.white, [s * 0.115 + 0.013, 0.043, 0.338], [1, 1, 0.3], 10); l.rotation.set(-0.42, 0.3, 0); return [limb(0.056, C.ink, [s * 0.115, 0, 0.315], [0.82, 1.45, 0.5]), l]; })), plastic, false);
+  /**
+   * The cloud is the one part too light for the box: it hangs in the air over the pile. For the world it is held in place, so that the hand, the tags and the
+   * keyboard find it, but it touches nothing there, and no part feels it: the pile falls as if it weren't there. What comes against it moves it, see waft().
+   */
+  const cloud = await (async () => {
+    const SIZE = 0.66, b = world.add(PUFFS.map(([x, y, z, r]) => ({ k: 'cap', h: 0, r: r * SIZE, at: [x * SIZE, y * SIZE, z * SIZE] }))); b.ghost = b.mute = true; world.pin(b, true); await stage.rest();
+    const cotton = cloudParts('#FFFFFF', '#F2CDBB', { fine: 0.6, much: 2, glow: 0.22 }), m = mesh(...cotton, { receive: false }), soft = G(m), g = G(soft); m.add(fluff(cotton)); m.scale.setScalar(SIZE); m.position.set(-b.com[0], -b.com[1], -b.com[2]); scene.add(g); await stage.rest();
+    return { name: 'cloud', says: 'cloud', g, soft, b, home: new V3(), v: new V3(), sq: spring(1, 130, 7), t: 0, sway: 0, lean: 0, due: 0, slept: true, late: 0, ask: 0, shade: new V3() };
+  })();
   world.ready();
 
   /* ================================================= the box ================================================= */
@@ -562,7 +551,7 @@ export default async function (stage, K) {
   const loose = () => { world.pin(pal.b, false); sill.on = false; stays().forEach(unstick); };
   /** Lines up every toy that isn't in the box yet to fall in from behind the page's panel. */
   function pour(all = true) {
-    if (all) { seed = seedFor(stage.w, stage.vh); tries = high = 0; }
+    if (all) { seed = seedFor(stage.w, stage.vh); tries = high = 0; if (world.held?.b === cloud.b) drop(); cloud.b.on = false; show(cloud, false); drops.length = wets.count = 0; }
     const gap = Math.round(lerp(8, 5, clamp((stage.w - 390) / 800))), t0 = world.steps + (all && !reduced ? 66 : 0); let k = 0; queue.length = 0;
     order.forEach((i) => {
       const t = toys[i]; if (i >= count || t.b.on) return; const u = ((k * 0.618034 + 0.31) % 1) * 2 - 1, roof = all && pal.b.fixed ? ROOF[t.name] : null;
@@ -587,11 +576,11 @@ export default async function (stage, K) {
    */
   let stacked = false;
   function stack(pile) {
-    queue.length = 0; seed = seedFor(stage.w, stage.vh); const left = pile.find(([i]) => toys[i].name === 'L1'), on = left ? spot0 + ROOF.L1[1] - left[1] / 100 : 0; // all of it goes along with Pip, who stands elsewhere in a wider box
-    for (const [i, x, y, z, a, b, c, d, fixed] of pile) { const t = toys[i], o = t.b; o.x = x / 100 + on; o.y = y / 100; o.z = z / 100; const n = Math.hypot(a, b, c, d); o.q = [a / n, b / n, c / n, d / n]; o.vx = o.vy = o.vz = o.wx = o.wy = o.wz = 0; o.on = true; o.ghost = false; o.goal = null; world.frame(o); keep(o); t.rel?.identity(); world.pin(o, !!fixed); const roof = ROOF[t.name]; o.stay = roof ? spot0 + roof[1] : undefined; o.far = false; if (FIRM.includes(t.name)) firm(o); }
+    queue.length = 0; seed = seedFor(stage.w, stage.vh); const left = pile.find(([i]) => toys[i]?.name === 'L1'), on = left ? spot0 + ROOF.L1[1] - left[1] / 100 : 0; // all of it goes along with Pip, who stands elsewhere in a wider box
+    for (const [i, x, y, z, a, b, c, d, fixed] of pile) { if (i < 0) { hang(new V3(x / 100 + on, y / 100, z / 100)); continue; } const t = toys[i], o = t.b; o.x = x / 100 + on; o.y = y / 100; o.z = z / 100; const n = Math.hypot(a, b, c, d); o.q = [a / n, b / n, c / n, d / n]; o.vx = o.vy = o.vz = o.wx = o.wy = o.wz = 0; o.on = true; o.ghost = false; o.goal = null; world.frame(o); keep(o); t.rel?.identity(); world.pin(o, !!fixed); const roof = ROOF[t.name]; o.stay = roof ? spot0 + roof[1] : undefined; o.far = false; if (FIRM.includes(t.name)) firm(o); }
     poured = Math.max(1, world.steps); stacked = true; world.asleep = true; pose(1);
   }
-  stage.onEnter(() => { if (!stacked) return; stacked = false; guests(); if (reduced) return; jolt.v = 13; for (const { b } of everyone) if (b.on && !b.fixed) { b.vy = rnd(3, 5.6); b.vx = rnd(-0.5, 0.5); b.wx = rnd(-1.2, 1.2); b.wz = rnd(-1.4, 1.4); } pip.squash(5); world.wake(); });
+  stage.onEnter(() => { if (!stacked) return; stacked = false; guests(); if (reduced) return; jolt.v = 13; cloud.v.y += 2.4; cloud.sq.v = -3; for (const { b } of everyone) if (b.on && !b.fixed) { b.vy = rnd(3, 5.6); b.vx = rnd(-0.5, 0.5); b.wx = rnd(-1.2, 1.2); b.wz = rnd(-1.4, 1.4); } pip.squash(5); world.wake(); });
   const FALL = 8;
   /** Whether a part that comes down at x would lie on others so high that the panel cuts it. */
   const heaped = ({ b }, x) => everyone.some(({ b: o }) => o.on && o !== b && Math.abs(o.vy) < 2 && Math.abs(o.x - x) < 0.8 && (world.frame(o), o.y + reaches(o, 1, 1) + b.hi[1] - b.lo[1] > room));
@@ -605,7 +594,7 @@ export default async function (stage, K) {
   const slide = { t: null, dir: 1, s: 0, y: 0, grip: 0 };
   /** The part in the hand can't go over what reaches up to the panel. If something stops it, or hides it, it goes past in front after a moment, and stays there. */
   function pass() {
-    const h = world.held; if (!h) return; const { b, at } = h, x = h.x - (b.R[0] * at[0] + b.R[1] * at[1] + b.R[2] * at[2]), side = Math.sign(x), end = half * (1 - b.z / FAR) - reaches(b, 0, side), off = Math.abs(side * Math.min(Math.abs(x), Math.max(0, end)) - b.x);
+    const h = world.held; if (!h || h.b === cloud.b) return; const { b, at } = h, x = h.x - (b.R[0] * at[0] + b.R[1] * at[1] + b.R[2] * at[2]), side = Math.sign(x), end = half * (1 - b.z / FAR) - reaches(b, 0, side), off = Math.abs(side * Math.min(Math.abs(x), Math.max(0, end)) - b.x);
     if (world.steps % 8 === 0) h.hid = shows(b, b.x, b.y, b.z, b.R) < 0.5; h.late = off > 0.7 || h.hid ? (h.late ?? 0) + STEP : 0; if (h.late > 0.2) b.ghost = h.front = true; else if (b.ghost && off < 0.3 && deep(b) < 0.02) b.ghost = false;
   }
   const tick = () => {
@@ -631,14 +620,14 @@ export default async function (stage, K) {
     const me = ++runs; let end = performance.now() + 8; busy = true;
     const run = async (n) => { while (n-- > 0 && (queue.length || !world.asleep)) { if (world.asleep) world.wake(); tick(); if (performance.now() < end) continue; await new Promise((r) => setTimeout(r)); if (me !== runs) return false; end = performance.now() + 8; } return true; };
     if (!(await run(n))) return; for (digs = 0; digs < 4 && !clearView(); digs++) if (!(await run(700))) return;
-    if (!(await run(700))) return; world.asleep = true; busy = false; for (const t of everyone) keep(t.b); pose(1);
+    if (!(await run(700))) return; world.asleep = true; busy = false; for (const t of everyone) keep(t.b); pose(1); hang(nook(cloud.b.on ? cloud.b : null));
   }
   const settle = (all = true) => { pour(all); still(1700); };
   const calm = () => { idle.at = clock() + 8; idle.n = digs = 0; stuck.clear(); };
   function shake() {
     calm(); if (!started) { started = true; if (reduced) return settle(); return pour(); }
     if (world.held) drop(); loose(); digs = 0; for (const t of everyone) { const b = t.b; slack(b); if (t.name === 'ev') firm(b); if (!b.on) continue; b.vx += rnd(-5, 5) - b.x * 0.35; b.vy = lift(b, b.vy + rnd(9, 16)); b.vz += rnd(-2, 2); b.wx += rnd(-7, 7); b.wy += rnd(-6, 6); b.wz += rnd(-8, 8); }
-    pal.b.vy = lift(pal.b, 17); pal.b.vx *= 0.4; pal.b.vz = 1.6; pal.b.ghost = true; world.wake(); jolt.v = 26; said++; cheering = false;
+    if (!reduced) { cloud.v.set((Math.random() - 0.5) * 7, 4, 0); cloud.sq.v = -7; rain(16, 1.1); } pal.b.vy = lift(pal.b, 17); pal.b.vx *= 0.4; pal.b.vz = 1.6; pal.b.ghost = true; world.wake(); jolt.v = 26; said++; cheering = false;
     if (reduced) still(1300);
   }
   /* ---------- good news ---------- */
@@ -694,7 +683,7 @@ export default async function (stage, K) {
     if (!started || reduced || queue.length) return; cheering = true; const me = ++said, b = envl.b; calm(); if (world.held) drop(); say(); jolt.v = -15; pip.squash(3); for (const t of kids) t.sq.v = -5;
     await wait(0.17); if (me !== said) return;
     jolt.v = 20; for (const t of everyone) { const b = t.b; if (!b.on || b.leap) continue; b.goal = null; if (b.fixed) { b.leap = { v: t === pal ? 5.4 : 6.2, y: b.y, t: 0 }; continue; } /* The car, its blocks and Pip go up together and come down where they were. */ b.vy = lift(b, Math.max(0, b.vy) + rnd(5.6, 6.8)); b.vx += rnd(-0.5, 0.5); b.wx += rnd(-0.8, 0.8); b.wz += rnd(-1.2, 1.2); }
-    post(13.2);
+    cloud.v.y += 1.5; cloud.sq.v = -3; post(13.2);
     for (let n = 0; ; n++) { // If it slipped or fell over, it hops out to a better place.
       for (let sec = 0, lies = 0; sec < 2 && lies < 0.4; sec += 0.05) { await wait(0.05); if (me !== said) return; lies = !b.ghost && Math.hypot(b.vx, b.vy, b.vz) < 0.8 ? lies + 0.05 : 0; }
       if (n > 2 || world.held?.b === b || reads(b)) break; post(10.5, b.x); jolt.v = 5;
@@ -736,6 +725,84 @@ export default async function (stage, K) {
     const s = Math.sign(hit.x - p.x) || 1; hit.vx += s * 4.6; hit.vy += 5.5; hit.wz -= s * 3; if (!p.fixed) { p.vy += 6; p.vx -= s * 1.2; pip.squash(-3); } world.wake(); return false;
   }
 
+  /* ---------- the cloud ---------- */
+  const whose = (b) => (b === cloud.b ? cloud : everyone.find((t) => t.b === b));
+  /** What a ray meets first, the cloud too. The pile doesn't reckon with that: it is somewhere else every time. */
+  const meets = (o, d, fat) => { cloud.b.mute = !cloud.b.on; const h = world.cast(o, d, fat); cloud.b.mute = true; return h; };
+  /** What it had better not hang before: a face, something to read, a picture. */
+  const DEAR = { pip: 5, kid: 3, duck: 2.6, ev: 1.7, envelope: 1.7, car: 1.4, phone: 1, lighthouse: 1 }, CELL = 0.25, print = [];
+  { const [w, h] = [0, 1].map((i) => Math.ceil(Math.max(-cloud.b.lo[i], cloud.b.hi[i]) / CELL)); for (let i = -w; i <= w; i++) for (let j = -h; j <= h; j++) if (cloud.b.shapes.some(({ at, r }) => Math.hypot(at[0] - i * CELL, at[1] - j * CELL) < r + 0.06)) print.push([i, j]); }
+  /** How deep it would be in the parts at x, y, z. `f` hears of each touch: the part, how deep, and the way out. */
+  function sunk(x, y, z, f) {
+    let most = 0; for (const { b: q } of everyone) {
+      if (!q.on || Math.hypot(q.x - x, q.y - y, q.z - z) > q.rad + cloud.b.rad) continue; const R = q.R;
+      for (const { at, r } of cloud.b.shapes) { const X = x + at[0] - q.x, Y = y + at[1] - q.y, Z = z + at[2] - q.z; if (Math.hypot(X, Y, Z) > q.rad + r) continue; world.dist(q, R[0] * X + R[3] * Y + R[6] * Z, R[1] * X + R[4] * Y + R[7] * Z, R[2] * X + R[5] * Y + R[8] * Z); const d = r * 0.94 - sd; if (d <= 0) continue; most = Math.max(most, d); f?.(q, d, R[0] * gx + R[1] * gy + R[2] * gz, R[3] * gx + R[4] * gy + R[5] * gz, R[6] * gx + R[7] * gy + R[8] * gz); }
+    }
+    return most;
+  }
+  /** How far to the sides it can go at depth z, and how high. */
+  const wide = (z) => half * (1 - z / FAR) - 0.2 - cloud.b.hi[0], roof = (z) => under(z) - cloud.b.hi[1] - 0.16;
+  /** Its place: high between the panel and the pile, where it hides the least and is hidden the least. `from` is where it is now: it doesn't go far for little, `lazy` says how little. */
+  function nook(from, lazy = 0.05) {
+    const spots = [], d = new V3();
+    for (const z of [0.75, -0.6]) {
+      const n = Math.ceil((half + 0.5) / CELL), y0 = roof(z), rows = Math.max(4, Math.ceil((y0 - 0.9) / CELL)), up = Math.ceil(cloud.b.hi[1] / CELL) + 1, map = new Map();
+      // One ray for every place in the air: what is there for the visitor, sky, something behind it or something before it.
+      const at = (i, j) => { const k = i * 100 + j; let c = map.get(k); if (c === undefined) { d.set(i * CELL, y0 - j * CELL, z).sub(eye); const far = d.length(), h = world.cast(eye, d.divideScalar(far), 0); map.set(k, c = !h ? 0 : h.t < far - 0.1 ? 1.2 : DEAR[whose(h.b)?.name] ?? 0.6); } return c; };
+      for (let i = -n; i <= n; i++) { const x = i * CELL; if (Math.abs(x) > wide(z)) continue; for (let j = 0; j < rows; j++) { let c = 0; for (const [a, b] of print) c += at(i + a, j - b); spots.push({ x, y: y0 - j * CELL, z, cost: c / print.length + j * 0.045 + Math.abs(x - half * 0.3) * 0.012 + (z < 0 ? 0.06 : 0) + (from ? Math.min(0.4, Math.hypot(x - from.x, y0 - j * CELL - from.y) * lazy) : 0) }); } }
+    }
+    const best = spots.sort((p, q) => p.cost - q.cost).slice(0, 12); for (const s of best) s.cost += sunk(s.x, s.y, s.z) * 2.5;
+    return best.length ? best.reduce((p, q) => (q.cost < p.cost ? q : p)) : { x: 0, y: roof(0), z: 0, cost: 9 };
+  }
+  /** Puts it there at rest. */
+  function hang(at) { const { b, home, v } = cloud; home.copy(at); [b.x, b.y, b.z] = home; v.set(0, 0, 0); cloud.t = cloud.sway = cloud.lean = cloud.due = cloud.late = 0; b.on = cloud.slept = true; world.frame(b); drawCloud(1); sun.shadow.needsUpdate = true; }
+  function drawCloud(s) { const { b, g, soft, t, sway } = cloud, w = 1 / Math.sqrt(s); if (g.visible !== b.on) show(cloud, b.on); g.position.set(b.x, b.y, b.z); if (b === raised.b && raised.k > 1e-4) g.position.lerp(camera.position, raised.k); g.rotation.set(0, sway * 0.16 * Math.sin(t * 0.37), cloud.lean); soft.scale.set(w, s, w); }
+  /** Nobody has stirred since then: after a while the air stands still, and the page has nothing to draw. */
+  let stirred = 0, aired = 0; const LULL = 75;
+  /** The air moves the cloud, and so does whatever comes through. Runs once a frame, on its own clock, as the scene's stands still while the pile sleeps. 0: it is still, 1: it drifts, 2: more than that. */
+  function waft(now) {
+    const c = cloud, { b, v, home } = c, dt = clamp(now - aired, 0, 0.05); aired = now; const p = stage.pointer; if (p.x !== was.x || p.y !== was.y || stage.top !== was.top || hand.hit) stirred = now; was.top = stage.top;
+    if (!b.on) { // It comes last, when the others lie: down from behind the panel.
+      if (!started || busy || reduced || !poured || queue.length || !(world.asleep || world.steps > poured + 200)) return 0;
+      const to = nook(); hang(to); b.y = under(to.z) - b.lo[1] + 0.2; b.x += to.x > 0 ? -0.5 : 0.5; v.set(0, -1.6, 0); c.due = 1; stirred = now;
+    }
+    if (busy) return 0; // The parts are on their way out of sight, and would push it for no reason that anybody sees.
+    const held = world.held?.b === b ? world.held : null; if (world.asleep !== c.slept) { c.slept = world.asleep; if (c.slept && !held) home.copy(nook(home)); }
+    c.sway = damp(c.sway, reduced || now - stirred > LULL ? 0 : 1, 0.9, dt); c.t += dt; const { t, sway } = c; let x = home.x + sway * (0.17 * Math.sin(t * 0.45) + 0.05 * Math.sin(t * 1.13)), y = home.y + sway * 0.08 * Math.sin(t * 1.02), z = home.z + sway * 0.1 * Math.sin(t * 0.33), k = 7, drag = 3.1;
+    if (held) { const { at } = held; x = held.x - at[0]; y = held.y - at[1]; z = held.z - at[2]; k = 150; drag = 19; if (Math.hypot(v.x, v.y) > 7) rain(2, 0.1); }
+    else if (cheering) { const e = envl.b, side = Math.sign(b.x - e.x) || 1, need = b.hi[0] + 1; if (Math.abs(x - e.x) < need && Math.abs(y - e.y) < 1.2) x = Math.abs(e.x + side * need) < wide(z) ? e.x + side * need : e.x - side * need; } // The envelope is to be read.
+    if (reduced && !held) { drag = 5.4; }
+    // The parts can hold it back, or lie on it. Then it goes through them: in the hand before them all, see pass(), and else to where there is air now, till it is there.
+    if (held && !held.front) { held.late = shows(b, b.x, b.y, b.z, b.R) < 0.5 ? (held.late ?? 0) + dt : 0; if (held.late > 0.2) held.front = true; }
+    const far = Math.hypot(x - b.x, y - b.y, z - b.z); c.late = held ? (held.front ? 1 : 0) : far < 0.35 && (c.late < 0.6 || world.asleep || sunk(b.x, b.y, b.z) < 0.1) ? 0 : v.length() < 0.8 * far || c.late > 0.6 ? c.late + dt : c.late;
+    if (!held && c.late > 0.6 && now > c.ask) { c.ask = now + 0.8; home.copy(nook(home)); }
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      v.x += (k * (x - b.x) - drag * v.x) * h; v.y += (k * (y - b.y) - drag * v.y) * h; v.z += (k * (z - b.z) - drag * v.z) * h; v.clampLength(0, 14); b.x += v.x * h; b.y += v.y * h; b.z += v.z * h;
+      let px = 0, py = 0, pz = 0; const give = held ? 0.12 : 0.3; if (c.late < 0.6) sunk(b.x, b.y, b.z, (q, d, a, e, f) => { px += a * d * give; py += e * d * give; pz += f * d * give; const into = (v.x - q.vx) * a + (v.y - q.vy) * e + (v.z - q.vz) * f; if (into < 0) { const back = Math.min(4, -into) * (held ? 0.1 : 0.45); v.x += a * back; v.y += e * back; v.z += f * back; if (!reduced && into < -3 && c.sq.x > 0.8) c.sq.v = Math.min(c.sq.v, -4); } });
+      const m = Math.hypot(px, py, pz), s = m > 0.05 ? 0.05 / m : 1; b.x += px * s; b.y += py * s; b.z += pz * s;
+      const w = Math.max(0, wide(b.z)); if (Math.abs(b.x) > w) { b.x = Math.sign(b.x) * w; v.x *= -0.4; } if (!c.due && b.y > roof(b.z) + 0.1) { b.y = roof(b.z) + 0.1; v.y = Math.min(0, v.y); } if (b.y < 0.1 - b.lo[1]) { b.y = 0.1 - b.lo[1]; v.y = Math.abs(v.y) * 0.4; }
+    }
+    if (c.due && b.y < roof(b.z) + 0.09) c.due = 0; world.frame(b);
+    c.lean = damp(c.lean, clamp(v.x * -0.07, -0.3, 0.3) + sway * 0.03 * Math.sin(t * 0.71), 7, dt); drawCloud(clamp(c.sq.step(dt), 0.6, 1.4)); const wet = pourDown(dt);
+    // Its shadow is drawn anew only when it is somewhere else: that takes all the parts.
+    if (c.shade.distanceToSquared(c.g.position) > 0.0016) { c.shade.copy(c.g.position); sun.shadow.needsUpdate = true; }
+    const pace = v.length(); return held || wet || c.due || pace > 0.6 || Math.abs(c.sq.v) > 0.25 ? 2 : sway > 0.01 || pace > 0.02 ? 1 : 0;
+  }
+  /* It rains when somebody taps it, or shakes it. */
+  const DROPS = 40, drops = [], upright = new THREE.Quaternion(), wets = new THREE.InstancedMesh(turn([0, -0.05, 0.03, -0.042, 0.047, -0.018, 0.046, 0.008, 0.03, 0.044, 0.012, 0.082, 0, 0.11], C.sky, { seg: 12 }).geometry, mat.matte(C.sky, { roughness: 0.55 }), DROPS); wets.count = 0; wets.frustumCulled = false; wets.boundingSphere = new THREE.Sphere(new V3(), 99); scene.add(wets);
+  function rain(n, sec) { if (reduced || !cloud.b.on) return; for (let i = 0; i < n && drops.length < DROPS; i++) drops.push({ wait: ((i + Math.random()) / n) * sec, y: null }); }
+  function pourDown(dt) {
+    const { b } = cloud; let n = 0;
+    for (let i = drops.length; i--;) {
+      const d = drops[i]; if ((d.wait -= dt) > 0) continue;
+      if (d.y === null) { d.x = b.x + lerp(b.lo[0], b.hi[0], 0.16 + Math.random() * 0.68); d.y = b.y + b.lo[1] * 0.55; d.z = b.z + (Math.random() - 0.4) * 0.5; d.v = 0.6 + Math.random(); d.on = 0; const h = world.cast({ x: d.x, y: d.y, z: d.z }, down, 0); d.end = h ? d.y - h.t : 0; d.b = h?.b; }
+      if (!d.on) { d.v += 16 * dt; d.y -= d.v * dt; if (d.y <= d.end) { d.y = d.end; d.on = 1e-6; if (d.b === pal.b && !pal.b.fixed) pip.squash(1.5); else { const kid = kids.find((t) => t.b === d.b); if (kid) kid.sq.v = -3; } } } else if ((d.on += dt) > 0.2) { drops.splice(i, 1); continue; }
+      const f = d.on / 0.2, w = d.on ? (1 + 1.6 * f) * (1 - f * f) : 1, tall = d.on ? 0.35 * (1 - f) : 1 + d.v * 0.06; wets.setMatrixAt(n++, mtx.compose(pos.set(d.x, d.y + 0.02, d.z), upright, scl.set(w, tall, w)));
+    }
+    if (n || wets.count) { wets.count = n; wets.instanceMatrix.needsUpdate = true; } return drops.length > 0;
+  }
+
   /* ---------- what a part says about itself ---------- */
   let words = {}; const learn = () => { words = Object.fromEntries(lines('tags').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])); }; learn();
   const about = (t) => (t.name === 'kid' ? lines('guests')[t.n] : words[t.says]) ?? '';
@@ -744,7 +811,7 @@ export default async function (stage, K) {
   function say(t, text, sec) { tie.on = !!text; if (!text) return; tag.textContent = text; tagW = tag.offsetWidth / 2 + 10; tagH = tag.offsetHeight; fresh = tie.b !== t.b || fresh; look = 0; tie.target = t.g; tie.b = t.b; tagOff = sec; }
   /** How many of the rays through a tag at x (its middle) and y (its top) meet a part. */
   function covers(x, y) {
-    let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) { ray.setFromCamera({ x: ((x + (tagW - 10) * (i - 3) / 3.2) / stage.w) * 2 - 1, y: 1 - ((y + tagH * (0.2 + j * 0.6)) / stage.h) * 2 }, camera); const h = world.cast(ray.ray.origin, ray.ray.direction, 0); if (h) n += h.b === tie.b ? 2 : 1; } return n;
+    let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) { ray.setFromCamera({ x: ((x + (tagW - 10) * (i - 3) / 3.2) / stage.w) * 2 - 1, y: 1 - ((y + tagH * (0.2 + j * 0.6)) / stage.h) * 2 }, camera); const h = meets(ray.ray.origin, ray.ray.direction, 0); if (h) n += h.b === tie.b ? 2 : 1; } return n;
   }
   /**
    * The tag stands over its part, or beside it, level with its middle or its top, or under it: between the panel and the rim of the box, and where it covers the
@@ -758,7 +825,7 @@ export default async function (stage, K) {
     const at = seats[seat]; if (fresh) { tagX = at[0]; tagY = at[1]; fresh = false; } else { tagX = damp(tagX, at[0], 22, dt); tagY = damp(tagY, at[1], 22, dt); } tie.dx = tagX - q.x; tie.dy = tagY - q.y;
   }
   const name = (t, sec) => say(t, about(t), t === picked ? 1e9 : sec);
-  const hop = (t) => { if (t === pal) return; calm(); name(t, 1.6); const b = t.b; free(t); b.vy = lift(b, b.vy + (t.name === 'kid' ? 7.5 : 9.5)); b.vx += rnd(-1.6, 1.6); b.wx += rnd(-4, 4); b.wy += rnd(-5, 5); b.wz += rnd(-6, 6); t.tap?.(); if (t.sq) t.sq.v = 5; world.wake(); if (reduced) still(700); };
+  const hop = (t) => { if (t === pal) return; calm(); name(t, t === cloud ? 2.2 : 1.6); if (t === cloud) { if (!reduced) { cloud.sq.v = -8; cloud.v.y += 0.9; rain(18, 1.2); } return; } const b = t.b; free(t); b.vy = lift(b, b.vy + (t.name === 'kid' ? 7.5 : 9.5)); b.vx += rnd(-1.6, 1.6); b.wx += rnd(-4, 4); b.wy += rnd(-5, 5); b.wz += rnd(-6, 6); t.tap?.(); if (t.sq) t.sq.v = 5; world.wake(); if (reduced) still(700); };
 
   /* ---------- the keyboard goes from part to part, as they lie from left to right ---------- */
   let picked = null, last = null, asked = false;
@@ -766,7 +833,7 @@ export default async function (stage, K) {
   function pick(t) { picked = last = t; if (!t) return; calm(); name(t); stage.emit('say', id(t)); }
   function keyed(key) { // Only what can be seen: a ring round something under the pile says nothing.
     asked = false; if (key === 'leave') { picked = null; tie.on = false; return stage.tell('part', ''); }
-    const row = everyone.filter((t) => t.b.on && t !== pal && (t === (picked ?? last) || shows(t.b, t.b.x, t.b.y, t.b.z, t.b.R) > 0.2)).sort((a, b) => a.b.x - b.b.x || a.b.id - b.b.id); if (!row.length || !poured || queue.length) { asked = true; return; } const i = row.indexOf(picked ?? last);
+    const row = [...everyone, cloud].filter((t) => t.b.on && t !== pal && (t === (picked ?? last) || shows(t.b, t.b.x, t.b.y, t.b.z, t.b.R) > 0.2)).sort((a, b) => a.b.x - b.b.x || a.b.id - b.b.id); if (!row.length || !poured || queue.length) { asked = true; return; } const i = row.indexOf(picked ?? last);
     if (key === 'hop' && i >= 0) { picked = row[i]; hop(picked); return stage.emit('say', id(picked)); }
     pick(row[{ first: 0, last: row.length - 1, left: Math.max(0, i - 1), right: Math.min(row.length - 1, i + 1) }[key] ?? Math.max(0, i)]);
   }
@@ -794,16 +861,16 @@ export default async function (stage, K) {
   /* ---------- the visitor's hand ---------- */
   const hand = { z: 0, x: 0, y: 0, down: 0, touch: false, moved: false, hit: null }, HOLD = 0.38, ray = stage.ray, brushed = { x: 0, y: 0, t: 0 };
   /** The part under the pointer, or Pip once he is one of them. `him` finds him before that. */
-  const find = (fat = 0, him = false) => { ray.setFromCamera(stage.pointer, camera); const h = world.cast(ray.ray.origin, ray.ray.direction, fat); return h && (him || h.b !== pal.b || !pal.b.fixed) ? { t: everyone.find((t) => t.b === h.b), p: ray.ray.at(h.t, new V3()) } : null; };
+  const find = (fat = 0, him = false) => { ray.setFromCamera(stage.pointer, camera); const h = meets(ray.ray.origin, ray.ray.direction, fat); return h && (him || h.b !== pal.b || !pal.b.fixed) ? { t: whose(h.b), p: ray.ray.at(h.t, new V3()) } : null; };
   /** The window lost the focus, or a menu opened under the mouse: the hand is empty. Only listened for while it holds something. */
   const away = (e) => { if (e.type === 'blur' || !hand.touch) letGo(); }, heed = (f) => { f('blur', away); f('contextmenu', away, true); };
-  function hold(hit) { const b = hit.t.b, R = (world.frame(b), b.R), X = hit.p.x - b.x, Y = hit.p.y - b.y, Z = hit.p.z - b.z; calm(); if (hit.t !== pal) free(hit.t); else b.goal = null; hand.z = hit.p.z; world.held = { b, at: [R[0] * X + R[3] * Y + R[6] * Z, R[1] * X + R[4] * Y + R[7] * Z, R[2] * X + R[5] * Y + R[8] * Z], x: hit.p.x, y: hit.p.y, z: hit.p.z, p: [0, 0, 0] }; world.wake(); heed(addEventListener); stage.tell('held', 1); stage.tell('cursor', 'grabbing'); name(hit.t, 1e9); reach(); }
+  function hold(hit) { const b = hit.t.b, R = (world.frame(b), b.R), X = hit.p.x - b.x, Y = hit.p.y - b.y, Z = hit.p.z - b.z; calm(); if (hit.t === pal) b.goal = null; else if (hit.t !== cloud) free(hit.t); hand.z = hit.p.z; world.held = { b, at: [R[0] * X + R[3] * Y + R[6] * Z, R[1] * X + R[4] * Y + R[7] * Z, R[2] * X + R[5] * Y + R[8] * Z], x: hit.p.x, y: hit.p.y, z: hit.p.z, p: [0, 0, 0] }; world.wake(); heed(addEventListener); stage.tell('held', 1); stage.tell('cursor', 'grabbing'); name(hit.t, 1e9); reach(); }
   /** Moves the hand to where the pointer's line crosses its depth, but no higher than the part can go and still be seen whole under the panel. In a narrow window its tag needs room over it, too. */
   function reach() {
     const h = world.held; if (!h) return; ray.setFromCamera(stage.pointer, camera); const o = ray.ray.origin, d = ray.ray.direction, k = (hand.z - o.z) / d.z, { b, at } = h, grip = b.R[3] * at[0] + b.R[4] * at[1] + b.R[5] * at[2];
     const most = under(b.z) - (stage.w < 700 && tie.on ? (tagH + 24) / ppu : 0.08) - reaches(b, 1, 1) + grip; h.x = clamp(o.x + d.x * k, -half - 0.1, half + 0.1); h.y = Math.max(0.1, Math.min(o.y + d.y * k, most)); h.z = hand.z; world.wake();
   }
-  function drop() { world.held = null; high = 2; heed(removeEventListener); if (!picked) tagOff = 0.6; digs = 0; stage.tell('held', 0); stage.tell('cursor', 'grab'); }
+  function drop() { const was = world.held; world.held = null; if (was?.b === cloud.b) cloud.home.copy(nook(cloud.b, 0.3)); high = 2; heed(removeEventListener); if (!picked) tagOff = 0.6; digs = 0; stage.tell('held', 0); stage.tell('cursor', 'grab'); }
   const letGo = (tapped) => { const t = hand.hit?.t; hand.hit = null; if (world.held) drop(); if (t && tapped) hop(t); };
   stage.onPress((act, touch) => {
     if (act !== 'down') return letGo(act === 'up' && !hand.moved && clock() - hand.down < (touch ? HOLD : 0.32));
@@ -820,14 +887,14 @@ export default async function (stage, K) {
   function brush(dt) {
     const p = stage.pointer; if (!p.inside || world.held || (p.down && hand.touch)) { brushed.t = 0; if (!world.held) stage.tell('cursor', 'default'); return; } if (p.x === brushed.x && p.y === brushed.y && brushed.t) return;
     const vx = ((p.x - brushed.x) * half) / dt, vy = ((p.y - brushed.y) * top) / 2 / dt, was = brushed.t; brushed.x = p.x; brushed.y = p.y; brushed.t = 1; idle.at = clock() + 8; const hit = find(0.03, true), him = hit?.t === pal && pal.b.fixed; stage.tell('cursor', !hit ? 'default' : him ? 'pointer' : 'grab'); if (!hit || him || !was || reduced) return;
-    const sp = Math.hypot(vx, vy); if (sp < 1.5) return; const b = hit.t.b, k = (Math.min(1, sp / 14) * 1.5) / sp, ix = vx * k, iy = Math.max(0, vy * k) * 0.8 + 0.25; if (b.fixed || Math.hypot(b.vx, b.vy) > 2.6) return;
+    const sp = Math.hypot(vx, vy); if (sp < 1.5) return; if (hit.t === cloud) { cloud.v.x = clamp(cloud.v.x + vx * 0.035, -2.4, 2.4); cloud.v.y = clamp(cloud.v.y + vy * 0.03, -1.4, 1.4); return; } const b = hit.t.b, k = (Math.min(1, sp / 14) * 1.5) / sp, ix = vx * k, iy = Math.max(0, vy * k) * 0.8 + 0.25; if (b.fixed || Math.hypot(b.vx, b.vy) > 2.6) return;
     b.vx += ix * 0.62; b.vy += iy; const X = hit.p.x - b.x, Y = hit.p.y - b.y, Z = hit.p.z - b.z; b.wx += -Z * iy * 0.9; b.wy += Z * ix * 1.2; b.wz += (X * iy - Y * ix) * 0.9; world.wake();
   }
 
   /* ---------- drawing ---------- */
   const qa = new THREE.Quaternion(), qd = new THREE.Quaternion(), qw = new THREE.Quaternion(), mtx = new THREE.Matrix4(), lid = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0), qi = new THREE.Quaternion().copy(smudge.quaternion), pos = new V3(), scl = new V3();
   /** What isn't in the box is out of the way of the ray too that finds Pip. */
-  const show = (t, on) => { t.g.visible = on; t.g.traverse((o) => (on ? o.layers.enable(0) : o.layers.disableAll())); }; for (const t of toys) show(t, false);
+  const show = (t, on) => { t.g.visible = on; t.g.traverse((o) => (on ? o.layers.enable(0) : o.layers.disableAll())); }; for (const t of [...toys, cloud]) show(t, false);
   /** What is held in front of the others is drawn a little nearer to the visitor than it is, on the line they look along: it stays where it is in the picture, and nothing in the box is before it. */
   const raised = { b: null, k: 0 };
   function pose(f) {
@@ -858,7 +925,7 @@ export default async function (stage, K) {
     else if (key === 'press') { if (value === 'shake') shake(); else if (value === 'copied') cheer(); else keyed(value); }
   });
 
-  let acc = 0, shook = 0, sent = 0, rest = 0, lively = 0, wink = 0, shut = null, seen = clock(), spot = null, stood = 0; const was = { x: 0, y: 0, inside: false };
+  let acc = 0, shook = 0, sent = 0, rest = 0, lively = 0, wink = 0, lids = 0, shut = null, seen = clock(), spot = null, stood = 0; const was = { x: 0, y: 0, inside: false };
   stage.onFrame((dt, time) => {
     const now = clock(); if (now - seen > 17) idle.at = now + 8; seen = now; // The visitor was elsewhere on the page.
     if (stale) fit();
@@ -871,7 +938,7 @@ export default async function (stage, K) {
     if (hand.hit && hand.touch && !world.held && now - hand.down > HOLD) { const h = find(0.1); if (h) hold(h); else hand.hit = null; }
     if (tie.on && (tagOff -= dt) < 0) tie.on = false;
     brush(Math.max(dt, 0.004));
-    if (world.held) hand.z += ((world.held.front ? 1 : 0.75) - hand.z) * Math.min(1, dt * 5); if (world.held?.front) raised.b = world.held.b; raised.k = damp(raised.k, world.held?.front ? 1 / FAR : 0, 14, dt);
+    if (world.held) hand.z += ((world.held.b === cloud.b ? 1.05 : world.held.front ? 1 : 0.75) - hand.z) * Math.min(1, dt * 5); if (world.held?.front) raised.b = world.held.b; raised.k = damp(raised.k, world.held?.front ? 1 / FAR : 0, 14, dt);
     if (started && !world.asleep && !busy) {
       acc = Math.min(acc + dt, 0.05); if (world.held) reach();
       while (acc >= STEP) { acc -= STEP; for (const t of everyone) if (t.b.on) keep(t.b); tick(); if (world.asleep && queue.length) world.wake(); }
@@ -880,6 +947,7 @@ export default async function (stage, K) {
       if ((rest += dt) > 0.5 && digs < 5) { if (clearView()) digs = 9; else digs++; rest = 0; }
       if (now > idle.at && idle.n < 5 && !waiting) { idle.at = now + 16; if (stage.top + stage.tall < stage.vh + 200) { idle.n++; slip(); } }
     }
+    const floats = waft(now);
     if (asked && poured && !queue.length) keyed('here'); if (tie.on) seatTag(dt); ring();
     let moves = false; for (const t of toys) if (t.b.on && t.tick) moves ||= t.tick(dt, time);
     poise(pal, qw.identity(), dt); drawKids(dt, time); if (!pal.b.fixed) stage.tell('flying', pal.b.y > under(pal.b.z) || Math.abs(pal.b.vy) > 3 ? 1 : 0);
@@ -889,12 +957,12 @@ export default async function (stage, K) {
 
     // Nothing is drawn while the parts sleep, but for a blink now and then: once with the lids down, and once with them up again.
     const stirs = p.x !== was.x || p.y !== was.y || p.inside !== was.inside; was.x = p.x; was.y = p.y; was.inside = p.inside;
-    if (stirs || moves || stood === now || waiting || busy || queue.length || sent || shook || hand.hit || time < focus.until || (tie.on && tagOff < 1e8) || (started && (!world.asleep || (digs < 5 && !reduced)))) lively = 1.2; else lively -= dt;
-    if (shut) { if (shut === pip) pip.sleep(false); else shut.shut = 0; shut = null; wink = now + 2.2 + Math.random() * 2.6; }
+    if (stirs || moves || floats > 1 || stood === now || waiting || busy || queue.length || sent || shook || hand.hit || time < focus.until || (tie.on && tagOff < 1e8) || (started && (!world.asleep || (digs < 5 && !reduced)))) lively = 1.2; else lively -= dt;
+    if (shut && now > lids) { if (shut === pip) pip.sleep(false); else shut.shut = 0; shut = null; wink = now + 2.2 + Math.random() * 2.6; }
     if (lively > 0) wink = now + 1.5;
     if (lively > 0 || kids.some((t) => t.b.on && t.shut > 0)) return; // Nobody goes to sleep in the middle of a blink.
-    const alone = idle.n >= 5 || reduced; if (!alone && now >= wink) { const all = [pip, ...kids.filter((t) => t.b.on)]; shut = all[Math.floor(Math.random() * all.length)]; if (shut === pip) pip.sleep(true); else shut.shut = 9; }
-    stage.sleep(shut ? 0.13 : alone ? Infinity : Math.max(0.05, Math.min(wink, started ? idle.at : Infinity) - now));
+    const alone = idle.n >= 5 || reduced; if (!alone && !shut && now >= wink) { lids = now + 0.1; const all = [pip, ...kids.filter((t) => t.b.on)]; shut = all[Math.floor(Math.random() * all.length)]; if (shut === pip) pip.sleep(true); else shut.shut = 9; }
+    const nap = shut ? 0.13 : alone ? Infinity : Math.max(0.05, Math.min(wink, started ? idle.at : Infinity) - now); stage.sleep(floats ? Math.min(nap, 1 / 30) : nap); // It drifts so slowly that half the frames are enough.
   });
   const step = pip.step; pip.step = (dt, t) => { step(dt, t); if (pip.winks()) stage.sleep(0); };
   fit(); stage.hide(pip);

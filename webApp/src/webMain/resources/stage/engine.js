@@ -260,7 +260,7 @@ export function start(host) {
     const all = performance.now() - t0; ms = ms * 0.95 + all * 0.05; frames++;
     if (dev.frames && any) host.emit('page', 'frame', `${(all - draw).toFixed(2)},${draw.toFixed(2)}`);
     if (any && chained && raw < 200 && !paced) pace(raw);
-    clearTimeout(alarm); if (!awake && until < 1e6) alarm = setTimeout(wake, until * 1000);
+    clearTimeout(alarm); if (!awake && until < 1e6) alarm = setTimeout(() => { if (closed) return; again = true; if (!raf) poke(); }, until * 1000); // Not wake(): nobody did anything, and later() is to go on.
     return awake;
   }
   /** Fewer pixels on machines that can't keep up. If that doesn't shorten the gaps, the browser itself is holding the frame rate (battery savers do): sharp again, and no more checks. */

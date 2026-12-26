@@ -9,11 +9,11 @@ export default {
     sill: 0,
     shade: '#7E1C05',
     look: { mid: 0.34, light: 0.88 }, // a phone that lies flat has just the ground's colour with the usual one
-    // Where its parts have come to lie, so that they lie there again when the paint is on.
+    // Where its parts have come to lie, so that they lie there again when the paint is on. The cloud is part -1.
     pose: '__pile()',
     changes: {
         '/stage/scenes/contact.js': [
-            ['const step = pip.step;', 'window.__pile = () => (busy || !world.asleep ? null : toys.flatMap((t, i) => (t.b.on ? [[i, ...[t.b.x, t.b.y, t.b.z].map((v) => Math.round(v * 100)), ...t.b.q.map((v) => Math.round(v * 1000)), t.b.fixed ? 1 : 0]] : []))); const step = pip.step;'],
+            ['const step = pip.step;', 'window.__pile = () => (busy || !world.asleep || !cloud.b.on ? null : [[-1, ...cloud.home.toArray().map((v) => Math.round(v * 100)), 0, 0, 0, 1000, 1]].concat(toys.flatMap((t, i) => (t.b.on ? [[i, ...[t.b.x, t.b.y, t.b.z].map((v) => Math.round(v * 100)), ...t.b.q.map((v) => Math.round(v * 1000)), t.b.fixed ? 1 : 0]] : [])))); const step = pip.step;'],
         ],
     },
     // As fit() in contact.js
