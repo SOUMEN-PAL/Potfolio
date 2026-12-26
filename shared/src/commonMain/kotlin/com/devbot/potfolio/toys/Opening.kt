@@ -152,6 +152,13 @@ internal fun Opening(page: ToyPageState, portfolio: Portfolio) {
         onDispose(stop)
     }
 
+    // Only in a narrow window do the layers change in their place. In a wide one their names go by with the page.
+    DisposableEffect(page, places, m.narrow && !flat) {
+        val stops = { places.track?.stops(page.topOf(ToySection.Top), page.density) }
+        if (m.narrow && !flat) page.stopsNow = stops
+        onDispose { if (page.stopsNow === stops) page.stopsNow = { null } }
+    }
+
     ReadLast(chapterTag(ToySection.Top), last = SceneTag)
     ToyChapter(page, ToySection.Top) {
         // Before the scene for the keyboard, and drawn over it. ReadLast makes it so for screen readers.
@@ -527,7 +534,7 @@ private fun BoxScope.PhoneWindow(page: ToyPageState, phone: PhoneState, sizes: O
                     snapshotFlow { held }.first { !it }
                     val free = m.height - sizes.sliderFoot - PullShape.of(m).height - DialogGap
                     val under = (phone.dialogFoot ?: 0f) - free
-                    if (under > 0f) page.glideTo(page.bound + (under * page.density).roundToInt())
+                    if (under > 0f) page.glideToSee(page.bound + (under * page.density).roundToInt())
                 }
             }
             phone.dialog.forEachIndexed { i, at ->

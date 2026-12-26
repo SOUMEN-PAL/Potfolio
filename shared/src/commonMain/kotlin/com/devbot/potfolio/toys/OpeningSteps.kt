@@ -1,7 +1,6 @@
 package com.devbot.potfolio.toys
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +45,7 @@ import com.devbot.potfolio.content.StackStep
 import com.devbot.potfolio.content.ToyCopy
 import com.devbot.potfolio.content.ToySection
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -53,6 +53,8 @@ import kotlin.math.sign
 /*
  * The opening in a narrow window. The words about a layer stand still at the window's foot, straight on the ground, while the
  * layer comes out of the stack over them; the scroll changes them in their place. Nothing lies over the phone.
+ *
+ * One swipe is one layer (see Stops), and on the way there all of it follows the finger: the layer, its name, and its bar in the index.
  */
 
 /**
@@ -65,11 +67,13 @@ import kotlin.math.sign
 @Immutable
 internal data class StepTrack(val window: Float, val words: Float, val caption: Float, val layers: Int) {
     /** The first screen's words are gone by then, and there was time for the opening sentence. */
-    private val first: Float = max(window * 1.4f, words + window * 0.75f)
-    private val step: Float = window * 0.62f
+    private val first: Float = max(window * 1.2f, words + window * 0.6f)
+
+    /** About as far as a thumb goes. */
+    private val step: Float = window * 0.4f
 
     /** From here on all goes by with the page: the next chapter comes. */
-    private val end: Float = rest(layers - 1) + window * 0.3f
+    private val end: Float = rest(layers - 1) + window * 0.07f
     val height: Float = end + window
 
     /** From the window's top to the words. */
@@ -81,6 +85,21 @@ internal data class StepTrack(val window: Float, val words: Float, val caption: 
     /** The same for the sentence over them all. */
     val sentence: Float = first * 0.72f
 
+    /**
+     * Where the page comes to rest, with the chapter's top at [top]: at the sentence, and then at each of the layers. From where the
+     * better half of the first screen's words is gone it goes on to the sentence: in between there would be nothing to read.
+     */
+    fun stops(top: Int, density: Float) = Stops(
+        top = top.toFloat(),
+        // A whole pixel, or the page would stand past it when it was sent there.
+        door = floor(top + words * 0.55f),
+        places = listOf(top + sentence) + List(layers) { top + rest(it) },
+        end = top + end,
+        window = window,
+        // How far a finger's speed takes the page has nothing to do with the window. A quick thumb gets to 2600 dp.
+        far = 3_000 * density,
+    )
+
     fun at(scrolled: Float): Float = if (scrolled < first) scrolled / first else 1 + (scrolled - first) / step
 
     /** How far words whose place is at [rest] have to move to stand still in the window, with the page [scrolled]. */
@@ -90,22 +109,25 @@ internal data class StepTrack(val window: Float, val words: Float, val caption: 
     fun away(layer: Int, at: Float): Float {
         val left = layer + 1 - at
         return when {
-            layer == 0 && left > 0 -> ((left - 0.06f) / (SentenceEnds - 0.06f)).coerceIn(0f, 1f)
+            layer == 0 && left > 0 -> ((left - 0.02f) / (SentenceEnds - 0.02f)).coerceIn(0f, 1f)
             layer == layers - 1 && left < 0 -> 0f
-            // The way between two of them is short, so that the page hardly ever comes to rest with half a name of each.
-            else -> sign(left) * ((abs(left) - 0.44f) / 0.12f).coerceIn(0f, 1f)
+            // One name goes as the next one comes, all the way between their places. Only close to those they stand still.
+            else -> sign(left) * ((abs(left) - 0.1f) / 0.8f).coerceIn(0f, 1f)
         }
     }
 
     /** The same for the sentence. */
     fun sentenceAway(at: Float): Float = when {
-        at < 0.7f -> ((0.6f - at) / 0.1f).coerceIn(0f, 1f)
+        at < 0.7f -> ((0.64f - at) / 0.14f).coerceIn(0f, 1f)
         // Words are gone halfway out of their place, so it makes room just as the first name begins to roll in.
-        else -> -((at - (1 - SentenceEnds - 0.06f)) / 0.12f).coerceIn(0f, 1f)
+        else -> -((at - (1 - SentenceEnds - 0.08f)) / 0.16f).coerceIn(0f, 1f)
     }
 
     /** The layer it is about [at] this point, or -1 before the first. */
     fun layer(at: Float): Int = if (at < 1 - SentenceEnds) -1 else (at.roundToInt() - 1).coerceIn(0, layers - 1)
+
+    /** How much it is about this [layer] at this point, from 0 to 1. Between two of them it is about both. */
+    fun share(layer: Int, at: Float): Float = (1 - abs(at.coerceIn(1f, layers.toFloat()) - 1 - layer)).coerceAtLeast(0f)
 
     private companion object {
         /** So long before the first layer the sentence has gone, and the first name begins to come. */
@@ -223,7 +245,6 @@ internal fun BoxScope.LayerIndex(page: ToyPageState, steps: List<StackStep>, pla
         steps.forEachIndexed { i, step ->
             val source = remember { MutableInteractionSource() }
             val on = i == now
-            val out = animateFloatAsState(if (on) 1f else 0f, timed(350, Springy))
             val color = LayerColors[i % LayerColors.size]
             Box(
                 Modifier
@@ -234,7 +255,8 @@ internal fun BoxScope.LayerIndex(page: ToyPageState, steps: List<StackStep>, pla
                     .size(66.dp, 26.dp)
                     .drawBehind {
                         val bar = Size(44.dp.toPx(), 17.dp.toPx())
-                        val at = Offset(size.width - bar.width - (6 + 14 * out.value).dp.toPx(), 2.dp.toPx())
+                        val out = track.run { share(i, at((page.scroll.value - page.topOf(ToySection.Top)).toFloat())) }
+                        val at = Offset(size.width - bar.width - (6 + 14 * out).dp.toPx(), 2.dp.toPx())
                         val corner = CornerRadius(6.dp.toPx())
                         drawRoundRect(mix(color, Color.Black, 0.32f), at + Offset(0f, 4.dp.toPx()), bar, corner)
                         drawRoundRect(color, at, bar, corner)

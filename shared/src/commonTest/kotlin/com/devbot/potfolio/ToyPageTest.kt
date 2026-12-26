@@ -322,10 +322,16 @@ class ToyPageTest {
     }
 
     @Test
-    fun pageDownStopsWhereANameIsWhole() {
-        for (n in 2..4) {
-            val at = track.at(n * assertNotNull(keyedScroll(Key.PageDown, shift = false, window = track.window, line = 40f)))
-            assertEquals(1, (0..4).count { track.away(it, at) == 0f }, "after $n")
+    fun everyBitOfASwipeShows() {
+        // From one layer to the next there is no stretch of a tenth of the window in which no word moves, nor a bar of the index.
+        val bit = track.window * 0.1f
+        var y = track.rest(0)
+        while (y + bit <= track.rest(4)) {
+            fun words(y: Float) = (0..4).map { track.away(it, track.at(y)) }
+            fun bars(y: Float) = (0..4).map { track.share(it, track.at(y)) }
+            assertTrue(words(y) != words(y + bit), "words at $y")
+            assertTrue(bars(y) != bars(y + bit), "bars at $y")
+            y += 7
         }
     }
 
