@@ -492,8 +492,8 @@ private fun Tile(stop: StoryStop, index: Int, lit: Boolean, sizes: StorySizes) {
 private fun tileOf(stop: Int): Pair<Color, Color> = when (stop) {
     0, 5 -> Toy.Cobalt to Toy.White
     1 -> Toy.Butter to Toy.Ink
-    2 -> chapterOf(ToySection.Shelf).ground.ground to Toy.Ink
-    3, 4 -> chapterOf(ToySection.Modules).ground.ground to Toy.Ink
+    2 -> chapterOf(ToySection.Shelf).day.ground to Toy.Ink
+    3, 4 -> chapterOf(ToySection.Modules).day.ground to Toy.Ink
     else -> Toy.Persimmon to Toy.Ink
 }
 
@@ -508,7 +508,7 @@ private fun PlayKey(label: String, lit: Boolean, sizes: StorySizes, onClick: () 
         label,
         onClick,
         Modifier.hoverable(source).onFocusChanged { focused = it.isFocused }.outlined(corner = 16.dp),
-        if (here) Plastic.White else Plastic(Color(0xFFFBFBF8), LocalGround.current.soft, Color(0xFFD9DAD6)),
+        if (here) Plastic.White else Plastic(lit(Color(0xFFFBFBF8), LocalGround.current.card), LocalGround.current.soft, lit(Color(0xFFD9DAD6), Night.KeySide)),
         LocalToyType.current.key.copy(fontSize = sizes.toyText.sp),
         minHeight = 46.dp,
         sides = sizes.toySides.dp,
@@ -528,6 +528,7 @@ private fun BoxScope.Tray(story: StoryState, stops: List<StoryStop>, sizes: Stor
     // Where the page's bar is a strip, messages come up under that.
     val hush = sizes.m.linked && quirks.saying && !quirks.byPip
     val y = animateFloatAsState(trayDown(up, hush), timed(450, Slide))
+    val box = lit(Toy.Ink, LocalGround.current.card)
     Row(
         Modifier
             .align(Alignment.BottomEnd)
@@ -536,7 +537,7 @@ private fun BoxScope.Tray(story: StoryState, stops: List<StoryStop>, sizes: Stor
             .reach(null)
             .onFocusChanged { focused = it.hasFocus }
             .graphicsLayer { translationY = y.value.dp.toPx() }
-            .drawBehind { drawRoundRect(Toy.Ink, cornerRadius = CornerRadius(24.dp.toPx())) }
+            .drawBehind { drawRoundRect(box, cornerRadius = CornerRadius(24.dp.toPx())) }
             // Nothing in the scene is pressed through it.
             .pointerInput(Unit) {}
             .semantics { contentDescription = StoryCopy.Landings }
@@ -558,6 +559,7 @@ private fun LandingKey(stop: StoryStop, here: Boolean, sizes: StorySizes, onClic
     val low = here || pressed
     val down = animateFloatAsState(if (low) 5f else if (hovered) 2f else 0f, timed(120))
     val inside = Shadow(5.dp, Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 2.dp))
+    val plastic = if (here) HereKey else if (LocalNight.current) Plastic.Pale.lit() else TrayKey
     Box(
         Modifier
             .press(source, onClick, role = Role.RadioButton)
@@ -565,13 +567,13 @@ private fun LandingKey(stop: StoryStop, here: Boolean, sizes: StorySizes, onClic
             .semantics { contentDescription = stop.spoken }
             .graphicsLayer { translationY = down.value.dp.toPx() }
             .focusRing(source, corner = 14.dp, color = Toy.Butter)
-            .moulded(if (here) HereKey else TrayKey, 14.dp) { down.value }
+            .moulded(plastic, 14.dp) { down.value }
             .then(if (low) Modifier.innerShadow(RoundedCornerShape(14.dp), inside) else Modifier)
             .heightIn(min = 44.dp)
             .padding(horizontal = sizes.traySides.dp),
         Alignment.Center,
     ) {
-        val style = LocalToyType.current.key.copy(color = Toy.Ink, fontSize = sizes.trayText.sp)
+        val style = LocalToyType.current.key.copy(color = plastic.on, fontSize = sizes.trayText.sp)
         BasicText(stop.date, Modifier.raised().clearAndSetSemantics {}, style, softWrap = false)
     }
 }
@@ -592,7 +594,7 @@ private fun BoxScope.Arrows(story: StoryState, last: Int) {
                     contentDescription = label
                     if (done) disabled()
                 },
-                if (done) Plastic.White.copy(on = Color(0xFFA9ABAD)) else Plastic.White,
+                if (done) Plastic.White.lit().copy(on = lit(Color(0xFFA9ABAD), Color(0xFF6C6D73))) else Plastic.White,
                 sides = 0.dp,
             ) { Arrow(by, it.color) }
         }

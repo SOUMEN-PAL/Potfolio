@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -101,15 +102,15 @@ import com.devbot.potfolio.content.ToySection
 import com.devbot.potfolio.stage.Headings
 import com.devbot.potfolio.stage.Stage
 import com.devbot.potfolio.stage.evenLeading
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The scene name for what every scene listens to. */
 private const val Everywhere = "page"
@@ -294,7 +295,7 @@ private fun BoxScope.freeLine(quirks: Quirks, shown: State<Float>, place: State<
                 val words = measurable.measure(Constraints(maxWidth = most))
                 val half = constraints.maxWidth / 2
                 val x = if (own) {
-                    toastLeft((quirks.pip.place.x - 22f).dp.roundToPx(), words.width, constraints.maxWidth, edge)
+                    toastLeft((quirks.pip.place.x - PipKeyHalf).dp.roundToPx(), words.width, constraints.maxWidth, edge)
                 } else {
                     (quirks.middle?.dp?.roundToPx() ?: half).coerceAtMost(constraints.maxWidth - edge - words.width / 2) - half
                 }
@@ -361,7 +362,7 @@ private fun BoxScope.stripLine(quirks: Quirks, shown: State<Float>, place: State
                 val from = spot.from.dp.roundToPx()
                 val most = room + sides.roundToPx() * 2
                 val line = measurable.measure(Constraints(if (spot.fills) most else 0, most))
-                val x = if (spot.slim) toastLeft((quirks.pip.place.x - 22f).dp.roundToPx(), line.width, constraints.maxWidth, from) else from
+                val x = if (spot.slim) toastLeft((quirks.pip.place.x - PipKeyHalf).dp.roundToPx(), line.width, constraints.maxWidth, from) else from
                 layout(line.width, line.height) { line.place(x, 0) }
             }
             .padding(top = spot.top.dp)
@@ -427,6 +428,7 @@ internal fun BoxScope.DeveloperOptions(quirks: Quirks, onOpen: (ToySection) -> U
     if (!open && gone) return
 
     val shape = if (m.small) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
+    val sheet = lit(Toy.White, Night.card(Toy.White))
     val shadow = if (m.small) {
         Shadow(60.dp, Color.Black.copy(alpha = 0.3f), offset = DpOffset(0.dp, (-20).dp))
     } else {
@@ -448,14 +450,14 @@ internal fun BoxScope.DeveloperOptions(quirks: Quirks, onOpen: (ToySection) -> U
         Box(place) {
             Spacer(Modifier.matchParentSize().graphicsLayer().softShadow(shape, shadow))
             // The panel's side, as a key has one.
-            if (!m.small) Spacer(Modifier.matchParentSize().offset(y = 8.dp).background(Toy.Putty, shape))
+            if (!m.small) Spacer(Modifier.matchParentSize().offset(y = 8.dp).background(lit(Toy.Putty, Night.KeySide), shape))
             Column(
                 Modifier
                     .graphicsLayer {
                         this.shape = shape
                         clip = true
                     }
-                    .background(Toy.White)
+                    .background(sheet)
                     // Nothing behind the panel is pressed through it: listening is enough to take the pointer from there.
                     .pointerInput(Unit) {}
                     .semantics { paneTitle = ToyCopy.Developer },
@@ -464,7 +466,7 @@ internal fun BoxScope.DeveloperOptions(quirks: Quirks, onOpen: (ToySection) -> U
                 PanelHead(open, onClose, if (m.small) Modifier.swipedDown(away, open, onClose) else Modifier, scrolled = { list.value })
                 Box(Modifier.weight(1f, fill = false)) {
                     Column(Modifier.verticalScroll(list).padding(start = 22.dp, end = 22.dp, bottom = 22.dp)) { PanelList(quirks, onOpen) }
-                    Spacer(Modifier.matchParentSize().moreBelow(list))
+                    Spacer(Modifier.matchParentSize().moreBelow(list, sheet))
                 }
             }
         }
@@ -472,12 +474,12 @@ internal fun BoxScope.DeveloperOptions(quirks: Quirks, onOpen: (ToySection) -> U
 }
 
 /** While there is more of the [list] below, its end shows through. */
-private fun Modifier.moreBelow(list: ScrollState): Modifier = drawBehind {
+private fun Modifier.moreBelow(list: ScrollState, sheet: Color): Modifier = drawBehind {
     val fade = 40.dp.toPx()
     val left = (list.maxValue - list.value).toFloat()
     if (left <= 0f) return@drawBehind
     val top = size.height - fade
-    val veil = Brush.verticalGradient(listOf(Toy.White.copy(alpha = 0f), Toy.White), top, size.height)
+    val veil = Brush.verticalGradient(listOf(sheet.copy(alpha = 0f), sheet), top, size.height)
     drawRect(veil, Offset(0f, top), Size(size.width, fade), alpha = (left / fade).coerceAtMost(1f))
 }
 
@@ -493,6 +495,7 @@ private fun PanelHead(open: Boolean, onClose: () -> Unit, modifier: Modifier, sc
     val m = LocalToyMetrics.current
     val type = LocalToyType.current
     val close = remember { FocusRequester() }
+    val edge = lit(Toy.Putty, Night.KeyOnSheet)
     // Also when it is opened again before it was gone.
     LaunchedEffect(open) { if (open) close.requestFocus() }
     Row(
@@ -501,10 +504,10 @@ private fun PanelHead(open: Boolean, onClose: () -> Unit, modifier: Modifier, sc
             .drawBehind {
                 if (m.small) {
                     val handle = Size(40.dp.toPx(), 5.dp.toPx())
-                    drawRoundRect(Toy.Putty, Offset((size.width - handle.width) / 2, 9.dp.toPx()), handle, CornerRadius(handle.height / 2))
+                    drawRoundRect(edge, Offset((size.width - handle.width) / 2, 9.dp.toPx()), handle, CornerRadius(handle.height / 2))
                 }
                 val line = 1.dp.toPx()
-                drawRect(Toy.Putty, Offset(0f, size.height - line), Size(size.width, line), alpha = (scrolled() / 16.dp.toPx()).coerceAtMost(1f))
+                drawRect(edge, Offset(0f, size.height - line), Size(size.width, line), alpha = (scrolled() / 16.dp.toPx()).coerceAtMost(1f))
             }
             .padding(start = 22.dp, end = 22.dp, top = if (m.small) 26.dp else 22.dp, bottom = 16.dp),
         Arrangement.SpaceBetween,
@@ -526,6 +529,11 @@ private fun PanelHead(open: Boolean, onClose: () -> Unit, modifier: Modifier, sc
         )
     }
 }
+
+/** The ink on the panel. */
+@Composable
+@ReadOnlyComposable
+private fun onSheet(): Color = lit(Toy.Ink, Night.Moon)
 
 @Composable
 private fun PanelList(quirks: Quirks, onOpen: (ToySection) -> Unit) {
@@ -575,7 +583,7 @@ private fun Option(words: Pair<String, String>, on: Boolean, onChange: (Boolean)
         Modifier
             .fillMaxWidth()
             .padding(vertical = 11.dp)
-            .focusRing(source, corner = 8.dp, color = Toy.Ink)
+            .focusRing(source, corner = 8.dp, color = onSheet())
             .pointerHoverIcon(PointerIcon.Hand)
             .swipeIsNoTap()
             .toggleable(on, source, indication = null, role = Role.Switch, onValueChange = onChange)
@@ -585,7 +593,7 @@ private fun Option(words: Pair<String, String>, on: Boolean, onChange: (Boolean)
     ) {
         Column(Modifier.weight(1f)) {
             RowWords(words.first, type.body.copy(fontWeight = FontWeight.Bold))
-            RowWords(words.second, type.small.copy(color = Toy.Slate, lineHeight = 1.35.em))
+            RowWords(words.second, type.small.copy(color = lit(Toy.Slate, Night.Faint), lineHeight = 1.35.em))
         }
         Switch(on)
     }
@@ -605,7 +613,7 @@ private fun TimeScale(quirks: Quirks) {
             Modifier
                 .padding(top = 8.dp)
                 .fillMaxWidth()
-                .background(Toy.Pale, RoundedCornerShape(16.dp))
+                .background(lit(Toy.Pale, Color(0xFF17181B)), RoundedCornerShape(16.dp))
                 .padding(5.dp)
                 .selectableGroup(),
             Arrangement.spacedBy(6.dp),
@@ -616,15 +624,15 @@ private fun TimeScale(quirks: Quirks) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .focusRing(source, corner = 12.dp, color = Toy.Ink)
+                        .focusRing(source, corner = 12.dp, color = onSheet())
                         .pointerHoverIcon(PointerIcon.Hand)
                         .swipeIsNoTap()
                         .selectable(on, source, indication = null, role = Role.RadioButton) { quirks.stretchTime(scale) }
                         .picked(on)
-                        .background(if (on) Toy.Ink else Color.Transparent, RoundedCornerShape(12.dp))
+                        .background(if (on) lit(Toy.Ink, Night.Moon) else Color.Transparent, RoundedCornerShape(12.dp))
                         .defaultMinSize(minHeight = 44.dp),
                     Alignment.Center,
-                ) { BasicText(label, style = bold.copy(color = if (on) Toy.White else Toy.Ink), softWrap = false) }
+                ) { BasicText(label, style = bold.copy(color = if (on) lit(Toy.White, Toy.Ink) else onSheet()), softWrap = false) }
             }
         }
     }
@@ -644,16 +652,16 @@ private fun HidingPlace(section: ToySection, found: Boolean, onClick: () -> Unit
                 val row = measurable.measure(Constraints.fixedWidth(constraints.maxWidth + out * 2))
                 layout(constraints.maxWidth, row.height) { row.place(-out, 0) }
             }
-            .focusRing(source, corner = 14.dp, color = Toy.Ink)
+            .focusRing(source, corner = 14.dp, color = onSheet())
             .press(source, onClick)
-            .background(if (hovered) Toy.Pale else Color.Transparent, RoundedCornerShape(14.dp))
+            .background(if (hovered) lit(Toy.Pale, Night.Key) else Color.Transparent, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             RowWords(section.place, type.body.copy(fontWeight = FontWeight.Bold))
             if (found) Spacer(Modifier.size(14.dp).background(Toy.Persimmon, CircleShape))
         }
-        RowWords(if (found) ToyCopy.FoundHim else section.hint, type.small.copy(color = Toy.Slate, lineHeight = 1.35.em))
+        RowWords(if (found) ToyCopy.FoundHim else section.hint, type.small.copy(color = lit(Toy.Slate, Night.Faint), lineHeight = 1.35.em))
     }
 }
 

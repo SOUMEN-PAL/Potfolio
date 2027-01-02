@@ -285,6 +285,16 @@
 }
 @keyframes pl-gone { 0%, 99% { opacity: 1; } to { opacity: 0; } }
 
+/*
+ * With the light off, as the visitor left it: the room is dark, and he isn't what fills the window in the end. The dark is, and all there
+ * is to see in it are his eyes.
+ */
+.night .pl-ground { background: #131722; }
+.night .pl-dim { background: #0406087A; box-shadow: 0 0 .44em .44em #0406087A; }
+.night .pl-shade { background: radial-gradient(closest-side, #040608B0 30%, #04060800); }
+.night .pl-flood { background: #111011; }
+.night .pl-big i { background: radial-gradient(circle at 60% 32%, #17181C 21%, #FFF3DC 25%); }
+
 /* Pieces that took a while pop up. */
 @media (prefers-reduced-motion: no-preference) {
     .pl-late .pl-cut { animation: pl-pop .45s cubic-bezier(.3, 1.7, .5, 1) backwards; }

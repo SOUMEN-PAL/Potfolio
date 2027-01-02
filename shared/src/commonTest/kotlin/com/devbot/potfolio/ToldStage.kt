@@ -16,6 +16,13 @@ internal class ToldStage(var status: SceneStatus = SceneStatus.Ready) : Stage {
     /** The chapters that the page was on its way to, in turn. */
     val aims = mutableListOf<String>()
 
+    /** The chapters where the light is off. */
+    val dark = mutableSetOf<String>()
+
+    override fun night(chapter: String, on: Boolean) {
+        if (on) dark += chapter else dark -= chapter
+    }
+
     override fun aim(chapter: String) {
         aims += chapter
     }

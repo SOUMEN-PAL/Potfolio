@@ -48,7 +48,7 @@ class ToyPageTest {
     @Test
     fun everyChapterHasItsColoursAndTheFirstUnbuiltOneAStandIn() {
         assertEquals(10, ToySection.entries.size)
-        for (section in ToySection.entries) assertNotEquals(chapterOf(section).ground.ground, chapterOf(section).ground.ink)
+        for (section in ToySection.entries) assertNotEquals(chapterOf(section).day.ground, chapterOf(section).day.ink)
         assertNotNull(chapterOf(ToySection.Top).draw)
         assertNotNull(chapterOf(ToySection.Pair).draw)
         assertEquals(ToySection.entries.firstOrNull { chapterOf(it).draw == null }, nextChapter)

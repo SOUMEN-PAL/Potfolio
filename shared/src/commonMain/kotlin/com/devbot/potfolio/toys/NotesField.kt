@@ -60,6 +60,9 @@ internal fun NotesOwnPage(desk: NotesDeskState, sizes: NotesDeskSizes, field: Fo
     val type = LocalToyType.current
     val ground = LocalGround.current
     val label = type.h2.copy(ground.ink, sizes.say.sp)
+    val side = lit(CardSide, Night.KeySide)
+    val edge = lit(CardLine, Color(0xFF2C2D31))
+    val sheet = lit(Toy.White, Color(0xFF17181A))
     val card = if (sizes.wide) {
         Modifier
     } else {
@@ -67,9 +70,9 @@ internal fun NotesOwnPage(desk: NotesDeskState, sizes: NotesDeskSizes, field: Fo
             .drawBehind {
                 val corner = 28.dp.toPx()
                 val line = 2.dp.toPx()
-                drawRoundRect(CardSide, Offset(0f, 8.dp.toPx()), size, CornerRadius(corner))
-                drawRoundRect(CardLine, Offset(-line, -line), Size(size.width + line * 2, size.height + line * 2), CornerRadius(corner + line))
-                drawRoundRect(Toy.White, cornerRadius = CornerRadius(corner))
+                drawRoundRect(side, Offset(0f, 8.dp.toPx()), size, CornerRadius(corner))
+                drawRoundRect(edge, Offset(-line, -line), Size(size.width + line * 2, size.height + line * 2), CornerRadius(corner + line))
+                drawRoundRect(sheet, cornerRadius = CornerRadius(corner))
             }
             // The machine is behind it, and must not get what is meant for the card.
             .pointerHoverIcon(PointerIcon.Default)
@@ -146,6 +149,8 @@ private fun PageField(desk: NotesDeskState, sizes: NotesDeskSizes, field: FocusR
         ground.ink, sizes.letter.sp, FontWeight.Bold, lineHeight = 1.2.em, letterSpacing = (-0.012).em,
         fontFeatureSettings = "liga 0, clig 0",
     )
+    val shade = lit(ShadeInField, Color(0xFF08090A))
+    val hint = lit(Placeholder, Night.Faint)
     val lines = 4
     val height = sizes.letter * 1.2f * lines
     val inside = if (sizes.wide) Modifier.padding(20.dp, 18.dp, 20.dp, 20.dp) else Modifier.padding(16.dp, 14.dp, 16.dp, 16.dp)
@@ -170,7 +175,7 @@ private fun PageField(desk: NotesDeskState, sizes: NotesDeskSizes, field: FocusR
                     Modifier
                         .drawBehind {
                             val corner = CornerRadius(24.dp.toPx())
-                            drawRoundRect(ShadeInField, cornerRadius = corner)
+                            drawRoundRect(shade, cornerRadius = corner)
                             // Its shade is one flat step, under the top edge.
                             val step = 5.dp.toPx()
                             drawRoundRect(ground.card, Offset(0f, step), Size(size.width, size.height - step), corner)
@@ -188,7 +193,7 @@ private fun PageField(desk: NotesDeskState, sizes: NotesDeskSizes, field: FocusR
                         .height(height.dp),
                 ) {
                     if (desk.text.text.isEmpty()) {
-                        BasicText(NotesCopy.TypeHere, Modifier.clearAndSetSemantics { }, style.copy(Placeholder), softWrap = false)
+                        BasicText(NotesCopy.TypeHere, Modifier.clearAndSetSemantics { }, style.copy(hint), softWrap = false)
                     }
                     words()
                 }

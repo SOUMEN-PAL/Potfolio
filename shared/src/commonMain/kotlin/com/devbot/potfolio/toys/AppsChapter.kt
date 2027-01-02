@@ -118,7 +118,6 @@ private const val SceneTag = "toy-apps-scene"
 private const val LessonTag = "toy-apps-lesson"
 private const val ReaderTag = "toy-apps-reader"
 
-private val Pink = Color(0xFFFFB5CC)
 
 /**
  * The third chapter: a turntable with a station for each of the three apps, the job they came from as the two sides of a
@@ -510,12 +509,13 @@ private fun ColumnScope.AppWords(page: ToyPageState, app: ShippedApp, sizes: Tab
 /** Stuck on by hand, so a little askew. */
 @Composable
 private fun Sticker(text: String, sizes: TableSizes) {
-    val style = LocalToyType.current.h2.copy(Toy.Ink, sizes.sticker.sp, lineHeight = 1.em, letterSpacing = (-0.01).em)
+    val sheet = sheetOf(Pink)
+    val style = LocalToyType.current.h2.copy(sheet.ink, sizes.sticker.sp, lineHeight = 1.em, letterSpacing = (-0.01).em)
     Box(
         Modifier
             .padding(top = 26.dp)
             .graphicsLayer { rotationZ = -2f }
-            .drawBehind { drawRoundRect(Pink, cornerRadius = CornerRadius(16.dp.toPx())) }
+            .drawBehind { drawRoundRect(sheet.ground, cornerRadius = CornerRadius(16.dp.toPx())) }
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         BasicText(text, Modifier.evenLeading(style), style, softWrap = false)
@@ -612,6 +612,7 @@ private fun Shot(screen: Screenshot, name: String, chosen: Boolean, onClick: (()
     // Compose has an empty one until the file is there. One that is there from the start doesn't fade in.
     val there = animateFloatAsState(if (image.width > 1) 1f else 0f, timed(250))
     val clay = lerp(LocalGround.current.ground, Color.White, Unpainted)
+    val under = lit(ShotSide, Night.KeySide)
     val button = if (onClick == null) {
         Modifier.semantics { role = Role.Image }
     } else {
@@ -626,7 +627,7 @@ private fun Shot(screen: Screenshot, name: String, chosen: Boolean, onClick: (()
             .size(ShotWidth.dp, ShotHeight.dp)
             .drawBehind {
                 val corner = CornerRadius(13.dp.toPx())
-                drawRoundRect(ShotSide, Offset(0f, (5f - down.value).dp.toPx()), size, corner)
+                drawRoundRect(under, Offset(0f, (5f - down.value).dp.toPx()), size, corner)
                 val ring = down.value.dp.toPx()
                 if (ring > 0f) {
                     val around = Size(size.width + ring * 2, size.height + ring * 2)
@@ -736,8 +737,8 @@ private fun Tale(page: ToyPageState, story: ChapterText, halves: List<JobHalf>) 
             val first = LocalToyType.current.h3
                 .copy(ground.ink, sizes.first.sp, lineHeight = 1.04.em, letterSpacing = (-0.022).em)
             ToyText(AppsCopy.joined(story), first, over, balance = true, room = sizes.room)
-            HalfCard(halves[0], sizes, Toy.Sky, SkySide, over)
-            HalfCard(halves[1], sizes, Toy.Persimmon, PersimmonSide, over)
+            HalfCard(halves[0], sizes, Plastic(Toy.Sky, Toy.Ink, SkySide).card(), over)
+            HalfCard(halves[1], sizes, Plastic(Toy.Persimmon, Toy.Ink, PersimmonSide).card(), over)
         },
         Modifier.padding(top = sizes.above.dp).fillMaxWidth().onPlaced { start = it.positionInParent().y.roundToInt() },
     ) { measurables, constraints ->
@@ -757,7 +758,6 @@ private fun Tale(page: ToyPageState, story: ChapterText, halves: List<JobHalf>) 
     }
 }
 
-private val Rule = Toy.Ink.copy(alpha = 0.16f)
 private val SkySide = Color(0xFF8DB4DC)
 private val PersimmonSide = Color(0xFFB8371A)
 
@@ -788,19 +788,19 @@ private val SideColours = listOf(Plastic(Toy.Sky, Toy.Ink), Plastic(Toy.Persimmo
 
 /** One [half] of the job on a card as thick as a key. */
 @Composable
-private fun HalfCard(half: JobHalf, sizes: TaleSizes, face: Color, side: Color, modifier: Modifier) {
+private fun HalfCard(half: JobHalf, sizes: TaleSizes, plastic: Plastic, modifier: Modifier) {
     val type = LocalToyType.current
     val room = sizes.room - sizes.edge * 2
     Column(
         modifier
             .drawBehind {
                 val corner = CornerRadius(sizes.corner.dp.toPx())
-                drawRoundRect(side, Offset(0f, 12.dp.toPx()), size, corner)
-                drawRoundRect(face, cornerRadius = corner)
+                drawRoundRect(plastic.side, Offset(0f, 12.dp.toPx()), size, corner)
+                drawRoundRect(plastic.cap, cornerRadius = corner)
             }
             .padding(sizes.edge.dp),
     ) {
-        val kind = type.big.copy(fontSize = sizes.kind.sp, lineHeight = 0.95.em, letterSpacing = (-0.03).em)
+        val kind = type.big.copy(color = plastic.on, fontSize = sizes.kind.sp, lineHeight = 0.95.em, letterSpacing = (-0.03).em)
         ToyText(half.kind, kind, heading = true, balance = true, room = room)
 
         val who = type.body.copy(fontSize = sizes.who.sp, lineHeight = 1.5.em)
@@ -821,8 +821,9 @@ private fun HalfCard(half: JobHalf, sizes: TaleSizes, face: Color, side: Color, 
         val list = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = half.points.size, columnCount = 1) }
         Column(list.padding(top = sizes.gap.dp)) {
             half.points.forEachIndexed { i, point ->
-                val rule = Modifier.fillMaxWidth().drawBehind { drawRect(Rule, size = Size(size.width, 2.dp.toPx())) }
+                val rule = Modifier.fillMaxWidth().drawBehind { drawRect(plastic.on, size = Size(size.width, 2.dp.toPx()), alpha = 0.16f) }
                 val line = type.lead.copy(
+                    color = plastic.on,
                     fontSize = sizes.point.sp,
                     lineHeight = 1.2.em,
                     fontWeight = FontWeight.SemiBold,

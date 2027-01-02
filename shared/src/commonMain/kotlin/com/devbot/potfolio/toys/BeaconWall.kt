@@ -218,13 +218,14 @@ internal fun BeaconWallCard(chapter: ChapterText, room: Float, near: Boolean) {
     }
     val at = remember(sizes, screen, numbers) { sizes.place(screen.density, numbers[0]) }
     val ground = LocalGround.current
-    val dark = remember(ground) { ground.copy(ground = Toy.Ink, ink = Toy.White, soft = CaptionInk, card = TrayPlastic) }
+    val sheet = lit(Toy.Ink, ground.card)
+    val dark = remember(ground, sheet) { ground.copy(ground = sheet, ink = Toy.White, soft = CaptionInk, card = TrayPlastic) }
 
     CompositionLocalProvider(LocalGround provides dark) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .drawBehind { drawRoundRect(Toy.Ink, cornerRadius = CornerRadius(sizes.corner.dp.toPx())) }
+                .drawBehind { drawRoundRect(sheet, cornerRadius = CornerRadius(sizes.corner.dp.toPx())) }
                 .onKeyEvent { event ->
                     val mine = event.key == Key.Escape && wall.asks
                     if (mine && event.type == KeyEventType.KeyDown) {
@@ -332,7 +333,7 @@ private fun FreezeKey(wall: BeaconWallState, modifier: Modifier) {
             .picked(wall.frozen)
             .graphicsLayer { translationY = down.value.dp.toPx() }
             .focusRing(source, corner = 16.dp)
-            .moulded(Plastic.White) { down.value }
+            .moulded(Plastic.White.lit()) { down.value }
             .padding(horizontal = 22.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -636,6 +637,7 @@ private fun NotResponding(wall: BeaconWallState, freeze: FocusRequester) {
         wall.thaw(close)
     }
     val shape = RoundedCornerShape(28.dp)
+    val sheet = lit(Toy.White, Night.card(Toy.White))
     val card = Modifier
         .graphicsLayer {
             val size = 0.6f + 0.4f * DialogPop.transform(pop.value)
@@ -644,7 +646,7 @@ private fun NotResponding(wall: BeaconWallState, freeze: FocusRequester) {
             alpha = CssEase.transform((pop.value / 0.4f).coerceAtMost(1f))
         }
         .dropShadow(shape, Shadow(40.dp, Color.Black.copy(alpha = 0.6f), offset = DpOffset(0.dp, 18.dp)))
-        .drawBehind { drawRoundRect(Toy.White, cornerRadius = CornerRadius(28.dp.toPx())) }
+        .drawBehind { drawRoundRect(sheet, cornerRadius = CornerRadius(28.dp.toPx())) }
         // Or a click between its keys would go to the wall behind. Being here is enough for that, and what it consumed, such as
         // the mouse moving while the button is down, would cost the keys their click.
         .pointerInput(Unit) { }
@@ -660,12 +662,12 @@ private fun NotResponding(wall: BeaconWallState, freeze: FocusRequester) {
         )
         if (wall.asks) {
             // On white the rings are blue.
-            CompositionLocalProvider(LocalGround provides ground.copy(ink = Toy.Cobalt)) {
+            CompositionLocalProvider(LocalGround provides ground.copy(ink = lit(Toy.Cobalt, ground.lamp))) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for ((label, key) in ToyCopy.Dialog) {
                         val close = key == "close"
-                        val pale = Plastic(Color(0xFFECEAE2), Toy.Ink, Toy.Putty)
-                        val plastic = if (close) pale else Plastic(Toy.Ink, Toy.White, Color.Black)
+                        val pale = if (LocalNight.current) Plastic.Pale else Plastic(Color(0xFFECEAE2), Toy.Ink, Toy.Putty)
+                        val plastic = if (close) pale else if (LocalNight.current) Plastic.Ink else Plastic(Toy.Ink, Toy.White, Color.Black)
                         ToyKey(label, { answer(close) }, Modifier.weight(1f), plastic, sides = 12.dp)
                     }
                 }

@@ -27,6 +27,10 @@ class Stage {
     this.clay = undefined;
     /** While the paint runs over that, see paint.js. */
     this.wet = null;
+    /** The light is off in its chapter. */
+    this.night = !!host.night(this.chapter);
+    /** The scene sees to its light itself, by day and by night. */
+    this.own = false;
     /** Pointer over the stage, -1..1 with y up; sx/sy are smoothed and rest at 0. */
     this.pointer = { x: 0, y: 0, sx: 0, sy: 0, inside: false, down: false }; this.grip = { sx: 0, sy: 0, lx: 0, ly: 0, moved: false };
     /** The chapter's top edge and height, and the browser window's size, in CSS px. */
@@ -35,13 +39,14 @@ class Stage {
     this.progress = 0;
     /** 0 as the stage enters from below, 0.5 centred, 1 as it leaves at the top. */
     this.view = 0;
-    this.fns = { frame: [], resize: [], enter: [], tap: [], drag: [], hover: [], set: [], stir: [], press: [] }; this.labels = []; this.hidden = null; this.ray = new THREE.Raycaster();
+    this.fns = { frame: [], draw: [], resize: [], enter: [], tap: [], drag: [], hover: [], set: [], stir: [], press: [], night: [] }; this.labels = []; this.hidden = null; this.ray = new THREE.Raycaster();
     /** When it was last on screen, how much it weighs, whether its shadows were given back meanwhile, and (sought) whether the page went to it by a jump. */
     this.used = this.weight = 0; this.parked = true; this.awaited = this.aimed = () => false; this.sought = false;
     /** The name tags' layer, as big as the window onto the scene and cut off at its edges. Classes on it style them all. */
-    this.tags = document.createElement('div'); this.tags.className = 'tags'; this.tags.dataset.scene = this.name; tags.append(this.tags); this.placed = '';
+    this.tags = document.createElement('div'); this.tags.className = 'tags'; this.tags.dataset.scene = this.name; tags.append(this.tags); this.tags.classList.toggle('night', !!host.night(this.chapter)); this.placed = '';
   }
   onFrame(f) { this.fns.frame.push(f); }            // (dt, time) every drawn frame
+  onDraw(f) { this.fns.draw.push(f); }              // (renderer) right before each time it is drawn; what this returns is called right after
   onResize(f) { this.fns.resize.push(f); if (this.w > 1) f(this.w, this.h); } // (w, h) in CSS px; set the camera distance here
   onEnter(f) { this.fns.enter.push(f); }            // once, when a third of the stage is on screen
   onTap(f) { this.fns.tap.push(f); }                // () a click or tap that wasn't a drag
@@ -50,6 +55,7 @@ class Stage {
   onPress(f) { this.fns.press.push(f); }            // (act, touch) a button or finger went 'down', came 'up', or the browser took it: 'cancel'. Told before the tap or the drag's end
   onSet(f) { this.fns.set.push(f); }                // (name, value) the page set something from now on; get() has what it set before
   onStir(f) { this.fns.stir.push(f); }              // () the visitor did something, anywhere on the page
+  onNight(f) { this.fns.night.push(f); if (this.night) f(true); } // (on) the light went off or on in the chapter. The studio's own lamps know already
   /** What the page last set `name` to. */
   get(name, or) { return this.told.values.get(name) ?? or; }
   /** Something happened: the page hears of it once. */
@@ -63,6 +69,8 @@ class Stage {
    * seconds have gone by, or until the page or the visitor stirs. Time stands still meanwhile.
    */
   sleep(sec) { this.asleep = sec; }
+  /** The light goes off or on. */
+  dim(on) { if (on === this.night) return; this.night = on; if (!this.own) K.dim(this.scene, on); this.tags.classList.toggle('night', on); this.fns.night.forEach((f) => f(on)); }
   /** A name tag; pin it with label(). */
   tag(text) { const e = document.createElement('div'); e.className = 'tag'; e.textContent = text; this.tags.append(e); return e; }
   /**
@@ -154,9 +162,9 @@ class Stage {
     this.tags.remove(); K.unlight(this.scene); this.emit = this.tell = this.keep = () => {}; // what it was still waiting for may yet happen
     this.scene.traverse((o) => {
       o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.shadow?.dispose();
-      for (const m of [o.material ?? []].flat()) { if (K.shared(m)) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u.value)]) if (v?.isTexture && v !== K.kit.env && !K.shared(v)) v.dispose(); m.dispose(); }
+      for (const m of [o.material ?? []].flat()) { if (K.shared(m)) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u.value)]) if (v?.isTexture && v !== K.kit.env && v !== K.kit.dusk && !K.shared(v)) v.dispose(); m.dispose(); }
     });
-    this.scene.clear(); this.fns = { frame: [], resize: [], enter: [], tap: [], drag: [], hover: [], set: [], stir: [], press: [] };
+    this.scene.clear(); this.fns = { frame: [], draw: [], resize: [], enter: [], tap: [], drag: [], hover: [], set: [], stir: [], press: [], night: [] };
   }
 }
 
@@ -191,7 +199,7 @@ export function start(host) {
   if (!gl) return null;
   const tags = document.createElement('div'), ticker = document.createElement('i'), wires = new THREE.MeshBasicMaterial({ wireframe: true, color: '#E5254B', transparent: true, opacity: 0.55, depthWrite: false });
   let renderer, W = 0, H = 0, ratio = 0, quality = 1, last = 0, slow = 0, gap = 16, before = 0, paced = false, ms = 16, drawn = {}, frames = 0, refit = false, filling = false, closed = false;
-  let paint = null, painting = null, woken = 0, raf = 0, poked = false, again = false, chained = false, lost = 0, dark = false, alarm = 0;
+  let paint = null, painting = null, woken = 0, raf = 0, poked = false, again = false, chained = false, lost = 0, dark = false, alarm = 0, stood = 0;
 
   /*
    * When to draw. The page lays itself out and draws in its own animation frame callback, and says there where things are, so
@@ -236,6 +244,11 @@ export function start(host) {
     const t0 = performance.now(); let draw = 0, any = false, awake = false, until = Infinity;
     if (refit || root.clientWidth !== W || root.clientHeight !== H || (devicePixelRatio || 1) !== ratio) size();
     renderer.setClearColor(0, 0); renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
+    let more = false;
+    if (host.torch && !host.covered()) {
+      const near = [...stages.values()].filter((s) => s?.ready && !s.wet).sort((a, b) => far(a.told) - far(b.told)), at = near[0]?.told.window?.y, still = at === stood; stood = at;
+      more = host.torch.prepare(near, still && raw < 20 ? 4 : 0.5); // little of it while the page scrolls, or can't keep up
+    }
     // Where two windows overlap, the later one is in front: a scene with `last` is drawn after the others, whichever was built first.
     // But one that is being painted comes before all: the paint takes away what is in its window and not painted yet, and other
     // toys would go with it. For the same reason they are painted one at a time, and the next one waits as clay.
@@ -251,17 +264,17 @@ export function start(host) {
       any = true; s.used = performance.now(); s.parked = false;
       try {
         const { wet } = s; s.frame(wet ? 0 : dt, r, ground, W, H, !!wet); s.place(r, end); if (wet) s.asleep = 0; if (s.asleep) until = Math.min(until, s.asleep); else awake = true;
-        renderer.setViewport(r.x, H - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, H - end, r.w, end - r.y); renderer.clearDepth(); // two windows of a chapter may overlap
+        host.torch?.light(s, r, end, dt, H); const after = s.fns.draw.map((f) => f(renderer)); renderer.setViewport(r.x, H - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, H - end, r.w, end - r.y); renderer.clearDepth(); // two windows of a chapter may overlap
         const t1 = performance.now(); renderer.info.reset(); crop(s.camera, r, end); renderer.render(s.scene, s.camera); drawn[s.name] = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
         if (dev.bounds) { s.scene.overrideMaterial = wires; renderer.shadowMap.autoUpdate = false; renderer.render(s.scene, s.camera); renderer.shadowMap.autoUpdate = true; s.scene.overrideMaterial = null; }
-        s.camera.projectionMatrix.copy(lens); if (wet && !paint.over(wet, r, raw, W, H)) dry(s); draw += performance.now() - t1;
+        s.camera.projectionMatrix.copy(lens); for (const f of after) f?.(); if (wet && !paint.over(wet, r, raw, W, H)) dry(s); draw += performance.now() - t1;
       } catch (e) { fail(s.name, e); }
     }
     const all = performance.now() - t0; ms = ms * 0.95 + all * 0.05; frames++;
     if (dev.frames && any) host.emit('page', 'frame', `${(all - draw).toFixed(2)},${draw.toFixed(2)}`);
     if (any && chained && raw < 200 && !paced) pace(raw);
     clearTimeout(alarm); if (!awake && until < 1e6) alarm = setTimeout(() => { if (closed) return; again = true; if (!raf) poke(); }, until * 1000); // Not wake(): nobody did anything, and later() is to go on.
-    return awake;
+    return awake || more;
   }
   /** Fewer pixels on machines that can't keep up. If that doesn't shorten the gaps, the browser itself is holding the frame rate (battery savers do): sharp again, and no more checks. */
   function pace(raw) {
@@ -288,7 +301,7 @@ export function start(host) {
     let bytes = 0; const seen = new Set(), once = (x) => x && !seen.has(x) && seen.add(x), shape = (a) => { const x = a?.data ?? a; if (once(x?.array)) bytes += x.array.byteLength * 2; };
     s.scene.traverse((o) => {
       if (once(o.geometry)) { Object.values(o.geometry.attributes).forEach(shape); shape(o.geometry.index); } shape(o.instanceMatrix); shape(o.instanceColor);
-      for (const m of [o.material ?? []].flat()) if (once(m)) for (const t of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u.value)]) if (t?.isTexture && t !== K.kit.env && once(t.source) && t.image) bytes += t.image.width * t.image.height * 4 * (4 / 3) || 0;
+      for (const m of [o.material ?? []].flat()) if (once(m)) for (const t of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u.value)]) if (t?.isTexture && t !== K.kit.env && t !== K.kit.dusk && once(t.source) && t.image) bytes += t.image.width * t.image.height * 4 * (4 / 3) || 0;
     });
     return bytes / 1048576;
   }
@@ -307,7 +320,7 @@ export function start(host) {
       if (name !== 'top') dip();
       const [script] = await Promise.all([load(host.file(name)), name === 'top' ? null : (mono ??= faces('500 40px "Spline Sans Mono"'))]); if (closed) return;
       const fit = () => { if (next.window) s.fit(next.window, groundOf(s) ?? next.window, W, H); };
-      await nap(s); fit(); await script[part](s, K); if (closed) return s.free();
+      await nap(s); fit(); await script[part](s, K); if (closed) return s.free(); if (s.night && !s.own) K.shades(s.scene, true);
       // One that is built for a link before the page is there has its first frame when the page has said everything: it may begin with that.
       // Held, for nobody has seen it yet: what a scene does as it is entered waits for the first frame that shows, and that is after the paint.
       fit(); if (!host.held() || name === 'top') { s.frame(0, next.window ?? { x: 0, y: H, w: s.w, h: s.h }, groundOf(s) ?? { y: H, h: s.h }, W, H, true); } await s.rest(); await Promise.race([renderer.compileAsync(s.scene, s.camera).catch(() => {}), sleep(8000)]);
@@ -327,6 +340,7 @@ export function start(host) {
       await nap();
     }
     filling = false; if (closed || host.held() || way() === null) return;
+    if (mouse) torch();
     if (!navigator.connection?.saveData) for (const t of missing()) host.fetchChapter(t.name, true);
     mono ??= faces('500 40px "Spline Sans Mono"'); later();
   }
@@ -377,6 +391,11 @@ export function start(host) {
   canvas.addEventListener('webglcontextlost', () => { canvas.style.visibility = 'hidden'; clearTimeout(lost); lost = setTimeout(gone, 3000); }, off);
   canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lost); lost = 0; canvas.style.visibility = ''; K.relight(); if (dark) { dark = false; tellAll(); } wake(); }, off);
   for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(e, () => { stir(); for (const s of stages.values()) if (s) s.fns.stir.forEach((f) => f()); }, { passive: true, capture: true, signal: off.signal });
+  // In the dark a mouse carries a light. Who has none, or stays in the day, needn't fetch it. A mouse that nobody knew of may still turn up.
+  let fetched = false;
+  function torch() { if (fetched || closed || !document.documentElement.classList.contains('night')) return; fetched = true; import('./lights/torch.js').then(({ makeTorch }) => { if (closed) return; host.torch = makeTorch({ canvas, host, renderer, draw: () => { if (closed) return; again = true; if (!raf) poke(); }, signal: off.signal }); wake(); }).catch((x) => console.info('3D: the mouse has no light.', x)); }
+  addEventListener('pointermove', (e) => { if (!fetched && e.pointerType === 'mouse') torch(); }, { passive: true, capture: true, signal: off.signal });
+  const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   for (const [name, v] of scenes.get('page')?.values ?? []) option(name, v);
   filling = true;
   // Under the loading screen of a link to a chapter, what its scene is going to ask for.
@@ -391,6 +410,7 @@ export function start(host) {
   return {
     wake, drop, close, paint: dip,
     set(name, key, v) { if (name === 'page') option(key, v); const s = stages.get(name); if (s) s.fns.set.forEach((f) => f(key, v)); },
+    night(chapter, on) { for (const s of stages.values()) if (s && s.chapter === chapter) s.dim(on); host.torch?.wake(); if (on && mouse) torch(); },
     point(name, act, x, y, touch) { const s = stages.get(name); if (s?.ready) { s.point(act, x, y, touch); wake(); } },
     stats: () => ({ cpuMs: +ms.toFixed(1), quality, dpr: +renderer.getPixelRatio().toFixed(2), drawn, frames, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, weights: Object.fromEntries([...stages.values()].filter((s) => s.ready).map((s) => [s.name, +s.weight.toFixed(1)])) }),
   };

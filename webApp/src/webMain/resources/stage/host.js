@@ -12,8 +12,10 @@
  */
 (() => {
     const root = document.getElementById('stage');
-    // By name: { name, ground, window, words, panels, values, hear, last, box }. The engine reads the ground, the window and the values.
+    // By name: { name, ground, window, words, panels, values, hear, last, box, night }. The engine reads the ground, the window and the values.
     const scenes = new Map();
+    /** Whether the visitor left the light off the last time, see Night.web.kt. Until the page says how it is in a chapter, it is so there. */
+    const kept = () => document.documentElement.classList.contains('night');
     const files = ['kit', 'state', 'three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils'];
     const base = document.currentScript.src;
     // Ad blockers stop any file whose name says beacon.
@@ -51,7 +53,8 @@
     /** In ms, how long the page is there without the opening before clay is fetched for it. A start as usual never gets there. */
     const LATE = 900;
     let grounds = null;
-    let tinted = '';
+    let tinted = '', wanted = '';
+    let held = '';        // the colour of the browser's own bars while the light goes, see lights/lights.js
     let due = false;      // an apply() is on its way
     let said = [];        // what the scenes said since the last flush()
     let engine = null;
@@ -68,7 +71,7 @@
     function scene(name) {
         let s = scenes.get(name);
         if (!s) {
-            s = { name, ground: null, window: null, words: new Map(), panels: new Map(), values: new Map(), hear: new Set(), last: new Map(), box: null };
+            s = { name, ground: null, window: null, words: new Map(), panels: new Map(), values: new Map(), hear: new Set(), last: new Map(), box: null, night: kept() };
             scenes.set(name, s);
         }
         return s;
@@ -118,10 +121,18 @@
      * or the opening's. While the loading screen is there they are in its colour, and it sets the tag itself when it goes.
      */
     function tint(color = '') {
-        if (color === tinted) return;
-        tinted = color;
-        document.documentElement.style.background = color;
-        if (!document.body.style.background) document.querySelector('meta[name=theme-color]').content = color || '#FF5A36';
+        wanted = color;
+        const now = color && held ? held : color;
+        if (now === tinted) return;
+        tinted = now;
+        document.documentElement.style.background = now;
+        if (!document.body.style.background) document.querySelector('meta[name=theme-color]').content = now || (kept() ? '#111011' : '#FF5A36');
+    }
+
+    /** They stay in this colour, whatever the chapter's is, until this is called with ''. */
+    function hold(color) {
+        held = color;
+        tint(wanted);
     }
 
     function element(name) {
@@ -351,7 +362,7 @@
         if (aim) mould();
         load().then(({ start }) => {
             if (mine !== visit) return;
-            engine = start({ root, scenes, emit, status, forget, file, fetchChapter, going, covered, held: () => ahead, clay: (name) => clays?.take(name) });
+            engine = start({ root, scenes, emit, status, forget, file, fetchChapter, going, covered, hold, held: () => ahead, night: (chapter) => scene(chapter).night, clay: (name) => clays?.take(name) });
             if (!engine) throw new Error('no WebGL');
         }).catch((e) => {
             if (mine !== visit) return;
@@ -445,6 +456,14 @@
             values.set(key, value);
             // Before the page is there this is how it begins, and nobody has done anything.
             if (!ahead || !same) engine?.set(name, key, value);
+            changed();
+        },
+        /** Whether the light is off in a chapter. Without 3D there is no cord, and it never is. */
+        night(chapter, on) {
+            const s = scene(chapter);
+            if (s.night === on) return;
+            s.night = on;
+            engine?.night(chapter, on);
             changed();
         },
         /** The page is about to go to this chapter. It says so when its address doesn't: see hashchange above. */

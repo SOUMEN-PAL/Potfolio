@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -200,10 +202,10 @@ internal fun Modifier.placed(at: (room: Float) -> Rect): Modifier = layout { mea
 
 /**
  * The keyboard's way to something in the scene. It lies over it and shows only when the keyboard is on
- * it. It takes no clicks, since those are for the scene itself.
+ * it. It takes no clicks, since those are for the scene itself. One that is [on] or off is a switch.
  */
 @Composable
-internal fun SceneKey(label: String, corner: Dp, onPress: () -> Unit, modifier: Modifier) {
+internal fun SceneKey(label: String, corner: Dp, onPress: () -> Unit, modifier: Modifier, on: Boolean? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val shown = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
@@ -219,8 +221,9 @@ internal fun SceneKey(label: String, corner: Dp, onPress: () -> Unit, modifier: 
                 }
             }
             .semantics {
-                role = Role.Button
+                role = if (on == null) Role.Button else Role.Switch
                 contentDescription = label
+                if (on != null) toggleableState = ToggleableState(on)
                 onClick {
                     onPress()
                     true

@@ -544,6 +544,7 @@ private fun BoxScope.PhoneWindow(page: ToyPageState, phone: PhoneState, sizes: O
             }
         }
         HiddenPip(page, ToySection.Top)
+        LightCord(page)
     }
 }
 

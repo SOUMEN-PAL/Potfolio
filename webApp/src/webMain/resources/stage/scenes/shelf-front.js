@@ -106,7 +106,7 @@ export function front(stage, K, { M0, painted, fuse, plate, at, R, FRONT, LIP })
     const frame = new THREE.ExtrudeGeometry(rim, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 8 }); frame.translate(0, 0, -0.045);
     turner.add(mesh(fuse([[mesh(frame, M0), C.ink], [plate(w - 0.06, h - 0.06, 0.07, r - 0.03, M0, { bevel: 0.006, segs: 1, curve: 8 }), C.chalk]]), painted, { cast: false, receive: false }));
     // A soft shade on the counter instead of a cast shadow, which would fall past it onto the floor. (Soft shadow maps draw what receives a shadow too.)
-    const shade = mesh(new THREE.PlaneGeometry(w * 1.25, h * 1.5), new THREE.MeshBasicMaterial({ color: '#7a1c04', map: soft, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), { cast: false, receive: false, at: [0.08, -0.1, -0.09] }); board.add(shade);
+    const shade = mesh(new THREE.PlaneGeometry(w * 1.25, h * 1.5), new THREE.MeshBasicMaterial({ color: '#7a1c04', map: soft, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), { cast: false, receive: false, at: [0.08, -0.1, -0.09] }); shade.material.userData.shade = true; board.add(shade);
     const parts = [];
     for (const s of [-1, 1]) parts.push(
       [at(cyl(0.032, 0.032, 0.16, M0, { seg: 16 }), s * (w / 2 + 0.02), 0, 0, 0, 0, Math.PI / 2), '#8b8e97'],

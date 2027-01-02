@@ -54,6 +54,9 @@ interface Stage {
      */
     fun panel(scene: String, key: String, x: Float, y: Float, width: Float, height: Float, color: Color, corner: Float)
 
+    /** Whether the light is off in [chapter]. Its scenes go by it. */
+    fun night(chapter: String, on: Boolean)
+
     /** The page is on its way to [chapter]: its scene is needed next, and none of those that the way leads past. */
     fun aim(chapter: String)
 

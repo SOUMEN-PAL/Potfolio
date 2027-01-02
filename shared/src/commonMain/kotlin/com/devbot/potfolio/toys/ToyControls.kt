@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +97,21 @@ internal data class Plastic(val cap: Color, val on: Color, val side: Color = mix
         /** A white key on a white sheet. */
         val Pale = Plastic(Toy.Pale, Toy.Ink, Color(0xFFC2C5CA))
     }
+
+    /** The key in the light that there is. With none, a dark one glows in the chapter's own color, a white one goes dark, and any other stays as it is. */
+    @Composable
+    @ReadOnlyComposable
+    fun lit(): Plastic = if (!LocalNight.current) this else when (this) {
+        Ink -> LocalGround.current.lamp.let { Plastic(it, Toy.Ink) }
+        White -> Plastic(Night.Key, Night.Moon, Night.KeySide)
+        Pale -> Plastic(Night.KeyOnSheet, Night.Moon, Night.KeySide)
+        else -> this
+    }
+
+    /** A large card of it, not a key. */
+    @Composable
+    @ReadOnlyComposable
+    fun card(): Plastic = if (!LocalNight.current) this else Night.card(cap).let { Plastic(it, Night.on(cap), mix(it, Color.Black, 0.5f)) }
 }
 
 /**
@@ -146,6 +162,7 @@ internal fun ToyKey(
         if (sunk || popped) timed(380, Pop) else timed(120),
     ) { popped = sunk }
     val shape = RoundedCornerShape(corner)
+    val made = plastic.lit()
     val inside = when {
         sunk -> Shadow(0.dp, Toy.Ink.copy(alpha = 0.13f), offset = DpOffset(0.dp, 3.dp))
         pressed -> Shadow(5.dp, Color.Black.copy(alpha = 0.18f), offset = DpOffset(0.dp, 2.dp))
@@ -157,14 +174,14 @@ internal fun ToyKey(
             .press(source, { if (state == KeyState.Up) onClick() }, state)
             .graphicsLayer { translationY = down.value.dp.toPx() }
             .focusRing(source, corner)
-            .moulded(plastic, corner) { down.value }
+            .moulded(made, corner) { down.value }
             .then(if (inside != null) Modifier.innerShadow(shape, inside) else Modifier)
             .defaultMinSize(minHeight = minHeight)
             .padding(horizontal = sides),
         Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
-        content(style.copy(color = plastic.on))
+        content(style.copy(color = made.on))
     }
 }
 
@@ -237,21 +254,26 @@ internal fun InteractionSource.pressedAsState(): State<Boolean> {
     return pressed
 }
 
-/** A ring around whatever the keyboard is on. A click focuses too, but shows no ring. */
+/** A ring around whatever the keyboard is on, its middle [away] from the edge. A click focuses too, but shows no ring. */
 @Composable
-internal fun Modifier.focusRing(source: InteractionSource, corner: Dp, color: Color = LocalGround.current.ink): Modifier {
+internal fun Modifier.focusRing(
+    source: InteractionSource,
+    corner: Dp,
+    color: Color = LocalGround.current.ink,
+    away: Dp = 4.5.dp,
+    line: Dp = 3.dp,
+): Modifier {
     val focused by source.collectIsFocusedAsState()
     if (!focused || LocalInputModeManager.current.inputMode != InputMode.Keyboard) return this
     return drawWithContent {
         drawContent()
-        val width = 3.dp.toPx()
-        val out = 4.5.dp.toPx()
+        val out = away.toPx()
         drawRoundRect(
             color,
             Offset(-out, -out),
             Size(size.width + out * 2, size.height + out * 2),
             CornerRadius(corner.toPx() + out),
-            Stroke(width),
+            Stroke(line.toPx()),
         )
     }
 }

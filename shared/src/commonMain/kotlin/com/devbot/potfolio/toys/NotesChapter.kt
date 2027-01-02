@@ -429,8 +429,8 @@ private fun Article(desk: NotesDeskState, article: Entry, index: Int, sizes: Not
     LaunchedEffect(desk, focused, keyboard) { if (focused && keyboard) desk.point(index) }
     // Without the machine nothing is chosen. The first one keeps its colour.
     val on = !desk.own && index == desk.article
-    val paper = Papers[index % Papers.size].second
-    val back = animateColorAsState(if (on) paper else paper.copy(alpha = 0f), timed(200))
+    val paper = sheetOf(Papers[index % Papers.size].second)
+    val back = animateColorAsState(if (on) paper.ground else paper.ground.copy(alpha = 0f), timed(200))
     val name = type.lead.copy(ground.ink, sizes.article.sp, FontWeight.Bold, lineHeight = 1.16.em, letterSpacing = (-0.012).em)
     val small = type.body.copy(if (on) ground.ink else ground.soft, 15.sp)
     val date = remember(measurer, article, small.fontFamily) { measurer.ems(article.meta, small) * 15f }

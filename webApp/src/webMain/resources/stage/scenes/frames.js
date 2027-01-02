@@ -199,7 +199,7 @@ export default async function (stage, K) {
   };
 
   /* ---------- light and ground ---------- */
-  const pool = blob(20, 12, 0.5, '#3A3F4B'); pool.position.set(1.5, 0.004, -1.2); scene.add(pool);
+  const pool = blob(20, 12, 0.5, '#3A3F4B'); pool.material.userData.shade = false; pool.position.set(1.5, 0.004, -1.2); scene.add(pool);
   studio(stage, { area: 21, floor: 0, shade: '#000000', opacity: 0.42, key: 3.1, env: 0.6, blur: 7, from: [-4, 11, 6] });
   const sh = blob(4.6, 4.6, 0.7); sh.position.set(0, 0.012, 0); drum.add(sh);
   const sh2 = blob(LEN * 1.2, 3.6, 0.6); sh2.position.set(mid, 0.01, 0.1); rig.add(sh2);
@@ -663,7 +663,7 @@ export async function tape(stage, K) {
   const strip = new THREE.PlaneGeometry(1, BLADE, 1, 8).rotateX(-Math.PI / 2).translate(0.5, 0, 0); { const p = strip.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, 0.07 + 0.42 * p.getZ(i) ** 2); strip.computeVertexNormals(); }
   const blades = [0, 1].map(() => { const map = canvasTex(1024, 96); return mesh(strip, new THREE.MeshPhysicalMaterial({ map, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide })); }); scene.add(...blades);
   const hook = K.bake(group(box(0.07, 0.27, BLADE + 0.12, 0.03, steel, { at: [-0.035, 0.135, 0] }), box(0.3, 0.035, BLADE * 0.72, 0.012, steel, { at: [0.12, 0.115, 0] }), ...[-0.12, 0.12].map((z) => puck(0.045, 0.03, 0.012, red, { seg: 14, at: [0.16, 0.14, z] })))); scene.add(hook);
-  const pool = blob(4.4, 1.5, 0.6, '#454B59'), under = blob(CW * 1.3, 1.5, 0.75), under2 = blob(1, 1.1, 0.55); for (const [m, y] of [[pool, 0.002], [under2, 0.004], [under, 0.006]]) { m.position.y = y; scene.add(m); }
+  const pool = blob(4.4, 1.5, 0.6, '#454B59'), under = blob(CW * 1.3, 1.5, 0.75), under2 = blob(1, 1.1, 0.55); pool.material.userData.shade = false; for (const [m, y] of [[pool, 0.002], [under2, 0.004], [under, 0.006]]) { m.position.y = y; scene.add(m); }
   studio(stage, { area: 11, floor: 0, shade: '#000000', opacity: 0.4, key: 3.1, env: 0.6, blur: 7, from: [-4, 9, 6] });
 
   const { snail, it, shape, feel } = makeSnail(K, scene); snail.rotation.y = Math.PI; it.drape = 0.62;

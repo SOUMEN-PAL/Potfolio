@@ -87,6 +87,9 @@ internal class TicketWords(val things: List<Printed>, val link: Rect) {
     }
 }
 
+/** The tags' pink on paper that no lamp shines on. */
+private val TagByNight = Color(0xFFB7929D)
+
 private val Word = Regex("\\S+")
 
 /** A [word] whose letters stand on [at], as the scene reads it. */
@@ -96,11 +99,12 @@ internal fun printed(at: Offset, size: Float, weight: FontWeight, word: String):
 @Composable
 internal fun rememberTicket(item: ShelfItem, sizes: ShelfSizes): TicketWords {
     val measurer = rememberTextMeasurer()
-    val type = LocalToyType.current
-    val card = LocalGround.current.card
+    // It is paper, by night too, with ink on it: the scene prints the same.
+    val type = LocalDayType.current
+    val card = lit(LocalGround.current.card, TagByNight)
     val density = LocalDensity.current.density
     // Each is set once: turned to and fro, the ticket shows the same few again and again.
-    val done = remember(measurer, type, sizes, density) { mutableMapOf<String, TicketWords>() }
+    val done = remember(measurer, type, card, sizes, density) { mutableMapOf<String, TicketWords>() }
     return done.getOrPut(item.key) { measurer.ticket(item, sizes, type, card, density) }
 }
 

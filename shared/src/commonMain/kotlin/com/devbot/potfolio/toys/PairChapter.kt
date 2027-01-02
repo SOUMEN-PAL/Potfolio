@@ -244,9 +244,9 @@ private fun Keys(pair: PairState, sizes: PairSizes, modifier: Modifier) {
                 corner = 22.dp,
                 state = if (ready || pair.link == PairState.Link.Idle) KeyState.Up else KeyState.Busy,
             )
-            val sunk = Plastic(SunkCap, ground.soft, Color.Transparent)
-            val cap by animateColorAsState(if (ready) Plastic.White.cap else sunk.cap, timed(200))
-            val on by animateColorAsState(if (ready) Plastic.White.on else sunk.on, timed(200))
+            val white = Plastic.White.lit()
+            val cap by animateColorAsState(if (ready) white.cap else lit(SunkCap, ground.card), timed(200))
+            val on by animateColorAsState(if (ready) white.on else ground.soft, timed(200))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for ((label, key) in listOf(PairCopy.Cut to "cut", PairCopy.StartOver to "again")) {
                     ToyKey(
@@ -257,7 +257,7 @@ private fun Keys(pair: PairState, sizes: PairSizes, modifier: Modifier) {
                             main.requestFocus()
                         },
                         Modifier.weight(1f),
-                        Plastic(cap, on, Plastic.White.side),
+                        Plastic(cap, on, white.side),
                         sides = 8.dp,
                         state = if (ready) KeyState.Up else KeyState.Sunk,
                     )
@@ -302,11 +302,12 @@ private fun Steps(steps: List<PairStep>, now: Int, sizes: PairSizes, modifier: M
 private fun StepRow(step: PairStep, done: Boolean, now: Boolean, last: Boolean) {
     val type = LocalToyType.current
     val ground = LocalGround.current
-    val row = animateColorAsState(if (now) Toy.Ink else Toy.Ink.copy(alpha = 0f), timed(150))
+    val now1 = lit(Toy.Ink, Night.KeyOnSheet)
+    val row = animateColorAsState(if (now) now1 else now1.copy(alpha = 0f), timed(150))
     val name = animateColorAsState(if (now) Toy.White else ground.ink, timed(150))
     val about = animateColorAsState(if (now) Color(0xFFD5DAE2) else ground.soft, timed(150))
-    val string = animateColorAsState(if (done) Toy.Cobalt else Color(0xFFC4D9ED), timed(300))
-    val bead = animateColorAsState(if (done) Toy.Cobalt else if (now) Toy.Butter else Color(0xFF94B4D2), timed(150))
+    val string = animateColorAsState(if (done) lit(Toy.Cobalt, ground.lamp) else lit(Color(0xFFC4D9ED), Night.Line), timed(300))
+    val bead = animateColorAsState(if (done) lit(Toy.Cobalt, ground.lamp) else if (now) Toy.Butter else lit(Color(0xFF94B4D2), Color(0xFF41525F)), timed(150))
     val swell = animateFloatAsState(if (now) 1.35f else 1f, timed(400, Pop))
     Row(
         Modifier
@@ -350,7 +351,7 @@ private fun Notes(stage: Stage, ble: BleShowcase) {
     val notes = remember(ble) { PairCopy.notes(ble) }
     Layout(
         content = {
-            for (i in notes.indices) Spacer(Modifier.panelBehind(stage, NotesScene, "note$i", noteColor(i), sizes.corner.dp))
+            for (i in notes.indices) Spacer(Modifier.panelBehind(stage, NotesScene, "note$i", sheetOf(noteColor(i)).ground, sizes.corner.dp))
             ToyText(
                 PairCopy.once(ble),
                 type.lead.copy(
@@ -388,12 +389,13 @@ private fun Notes(stage: Stage, ble: BleShowcase) {
     }
 }
 
+/** What a note's card is moulded from by day. */
 private fun noteColor(note: Int): Color = when (note) {
     0 -> Toy.Ink
     1 -> Toy.Butter
     2 -> Toy.Cobalt
     3 -> Toy.White
-    else -> chapterOf(ToySection.Pair).ground.card
+    else -> chapterOf(ToySection.Pair).day.card
 }
 
 @Composable
@@ -415,7 +417,7 @@ private fun Rules(rules: List<PairRule>, sizes: NotesSizes) {
 @Composable
 private fun NoteWords(note: DesignNote, index: Int, sizes: NotesSizes) {
     val type = LocalToyType.current
-    val ink = if (index == 0 || index == 2) Toy.White else Toy.Ink
+    val ink = sheetOf(noteColor(index), if (index == 0 || index == 2) Toy.White else Toy.Ink).ink
     // Beside its toy, the fourth's words go right up to it.
     val end = if (sizes.wide && index == 3) 0f else sizes.edge
     val room = sizes.words[index] - sizes.edge - end
@@ -527,8 +529,9 @@ private fun Stop(text: String, width: Float, picked: Boolean, onPick: (() -> Uni
         }
     }
     val card = LocalGround.current.card
-    val cap = animateColorAsState(if (picked) Toy.White else if (hovered || pressed) card else card.copy(alpha = 0f), timed(150))
+    val cap = animateColorAsState(if (picked) lit(Toy.White, Night.Key) else if (hovered || pressed) card else card.copy(alpha = 0f), timed(150))
     val side = animateFloatAsState(if (pressed) 1f else if (picked) 5f else 0f, timed(150))
+    val edge = lit(StopSide, Night.KeySide)
     val down = animateFloatAsState(if (pressed) 3f else if (picked) -2f else 0f, timed(300, Pop))
     Box(
         Modifier
@@ -539,7 +542,7 @@ private fun Stop(text: String, width: Float, picked: Boolean, onPick: (() -> Uni
             .drawBehind {
                 val corner = CornerRadius(18.dp.toPx())
                 val drop = Offset(0f, side.value.dp.toPx())
-                if (side.value > 0f) drawRoundRect(StopSide, drop, size, corner, alpha = cap.value.alpha)
+                if (side.value > 0f) drawRoundRect(edge, drop, size, corner, alpha = cap.value.alpha)
                 drawRoundRect(cap.value, cornerRadius = corner)
             }
             .heightIn(min = 44.dp)
