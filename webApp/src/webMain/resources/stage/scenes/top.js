@@ -15,6 +15,7 @@
 //   names           "UI\nState\n…": the name tags, from the front layer to the back
 //   catch           1 each time the key that lies over Pip is pressed
 //   answer          "close" | "wait": the key over one of the dialog's buttons was pressed
+//   and for the light's cord what lights/lights.js says
 // The page hears:
 //   pull    "0..100"           the slider has moved by itself
 //   open    "<chapter id>"     an app's icon was tapped
@@ -63,21 +64,25 @@ export default async function (stage, K) {
   const cell = (i) => ({ x: 62 + (i % 3) * 122, y: 452 + ((i / 3) | 0) * 142, s: 98 });
   const paths = apps.map((a) => new Path2D(a[4]));
   // The screen has moods: at home, asleep, not responding, or restarting. Pip peeks over the notification and watches the pointer.
-  let mode = 'home', eyeX = 0, eyeY = 0, shut = false, dizzy = 0;
+  let mode = 'home', eyeX = 0, eyeY = 0, shut = false, dizzy = 0, lid = 1, big = 1, gaze = null, glare = 0;
+  // The screen's colours by day, and those by night, which are drawn on a second one: while the light goes both show.
+  const DAY = { pip: C.persimmon, eye: C.ink, spark: '#fff', bg: '#F2EFE9', blob: C.sky, ink: C.ink, card: '#fff', soft: '#5d6067', faint: '#55585F', key: '#ECEDEF', app: 1 };
+  const NIGHT = { pip: '#1D1F26', eye: '#FFF1D6', spark: '#1D1F26', bg: '#0D0F14', blob: '#191C24', ink: '#F6F1E8', card: '#20232C', soft: '#A3A4AC', faint: '#A3A4AC', key: '#30343F', app: 0.9 };
+  let pal = DAY;
   const pipFace = (g, x, y, r, k = 1) => {
-    g.fillStyle = C.persimmon; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = C.ink; g.lineWidth = r * 0.085; g.lineCap = 'round';
-    for (const s of [-1, 1]) { const ex = x + s * r * 0.32 + eyeX * r * 0.2, ey = y + eyeY * r * 0.16 + r * 0.06, h = r * 0.24;
+    g.fillStyle = pal.pip; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = pal.eye; g.lineWidth = r * 0.085; g.lineCap = 'round';
+    for (const s of [-1, 1]) { const ex = x + s * r * 0.32 + eyeX * r * 0.2, ey = y + eyeY * r * 0.16 + r * 0.06, h = r * 0.24 * big;
       if (dizzy > 0) { g.beginPath(); g.moveTo(ex - h * 0.6, ey - h * 0.6); g.lineTo(ex + h * 0.6, ey + h * 0.6); g.moveTo(ex + h * 0.6, ey - h * 0.6); g.lineTo(ex - h * 0.6, ey + h * 0.6); g.stroke(); }
-      else if (shut || k === 0) { g.beginPath(); g.arc(ex, ey - h * 0.35, h * 0.7, 0.35, Math.PI - 0.35); g.stroke(); }
-      else { g.beginPath(); g.ellipse(ex, ey, r * 0.135, h, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ex + r * 0.035, ey - h * 0.42, r * 0.045, 0, 7); g.fill(); g.fillStyle = C.ink; } }
+      else if (shut || k === 0 || lid < 0.12) { g.beginPath(); g.arc(ex, ey - h * 0.35, h * 0.7, 0.35, Math.PI - 0.35); g.stroke(); }
+      else { g.beginPath(); g.ellipse(ex, ey, r * 0.135 * big, h * lid, 0, 0, 7); g.fill(); g.fillStyle = pal.spark; g.beginPath(); g.arc(ex + r * 0.035 * big, ey - h * 0.42 * lid, r * 0.045 * big * Math.min(1, lid * 1.6), 0, 7); g.fill(); g.fillStyle = pal.eye; } }
   };
-  const home = canvasTex(465, 1037, (g, w, h) => {
+  const look = (colours) => (g, w, h) => { pal = colours;
     const d = new Date(), clock = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     if (mode === 'doze') {
-      g.fillStyle = C.persimmon; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = C.ink; g.lineWidth = 15; g.lineCap = 'round';
+      g.fillStyle = pal.pip; g.fillRect(0, 0, w, h); g.fillStyle = g.strokeStyle = pal.eye; g.lineWidth = 15; g.lineCap = 'round';
       for (const x of [w / 2 - 88, w / 2 + 88]) {
         if (shut) { g.beginPath(); g.moveTo(x - 38, h * 0.45); g.quadraticCurveTo(x, h * 0.45 + 13, x + 38, h * 0.45); g.stroke(); continue; }
-        g.beginPath(); g.ellipse(x, h * 0.44, 33, 56, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 9, h * 0.44 - 24, 13, 0, 7); g.fill(); g.fillStyle = C.ink;
+        g.beginPath(); g.ellipse(x, h * 0.44, 33, 56, 0, 0, 7); g.fill(); g.fillStyle = pal.spark; g.beginPath(); g.arc(x + 9, h * 0.44 - 24, 13, 0, 7); g.fill(); g.fillStyle = pal.eye;
       }
       return;
     }
@@ -86,24 +91,27 @@ export default async function (stage, K) {
       if (mode === 'sleep') { g.font = `88px ${FONT.display}`; g.letterSpacing = '-4px'; g.fillText(clock, w / 2, h * 0.36); g.letterSpacing = '0px'; g.font = `600 26px ${FONT.text}`; g.fillText('Asleep. Move to wake me.', w / 2, h * 0.68); } else { g.font = `600 28px ${FONT.text}`; g.fillText('Putting the state back', w / 2, h * 0.66); }
       g.textAlign = 'left'; return;
     }
-    g.fillStyle = '#F2EFE9'; g.fillRect(0, 0, w, h); g.fillStyle = C.sky; g.beginPath(); g.arc(w * 0.86, 160, 250, 0, 7); g.fill(); pipFace(g, 384, 204, 92);
-    g.fillStyle = C.ink; g.font = `88px ${FONT.display}`; g.letterSpacing = '-5px'; g.fillText(clock, 32, 178); g.letterSpacing = '0px';
+    g.fillStyle = pal.bg; g.fillRect(0, 0, w, h); g.fillStyle = pal.blob; g.beginPath(); g.arc(w * 0.86, 160, 250, 0, 7); g.fill(); pipFace(g, 384, 204, 92);
+    g.fillStyle = pal.ink; g.font = `88px ${FONT.display}`; g.letterSpacing = '-5px'; g.fillText(clock, 32, 178); g.letterSpacing = '0px';
     g.font = `600 27px ${FONT.text}`; g.fillText(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' }), 37, 224);
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(34, 266, w - 68, 142, 34); g.fill();
-    g.fillStyle = C.ink; g.font = `600 27px ${FONT.text}`;
+    g.fillStyle = pal.card; g.beginPath(); g.roundRect(34, 266, w - 68, 142, 34); g.fill();
+    g.fillStyle = pal.ink; g.font = `600 27px ${FONT.text}`;
     if (dizzy > 0) { g.font = `48px ${FONT.display}`; g.fillText('Whoa. Easy.', 62, 354); }
-    else { g.font = `80px ${FONT.display}`; g.fillText('0', 60, 366); g.font = `600 27px ${FONT.text}`; g.fillText('janky frames at 120 Hz', 142, 318); g.fillStyle = '#5d6067'; g.font = `500 24px ${FONT.text}`; g.fillText('in one onboarding animation,', 142, 350, 278); g.fillText('on a budget Android phone', 142, 380, 278); }
-    apps.forEach(([, name, bg, fg], i) => { const c = cell(i), k = i === hot ? 1.1 : 1; g.save(); g.translate(c.x + c.s / 2, c.y + c.s / 2); g.scale(k, k); g.fillStyle = bg; g.beginPath(); g.roundRect(-c.s / 2, -c.s / 2, c.s, c.s, 28); g.fill(); g.scale(2.5, 2.5); g.translate(-12, -12); g.fillStyle = fg; g.fill(paths[i]); g.restore(); g.fillStyle = C.ink; g.font = `600 20px ${FONT.text}`; g.textAlign = 'center'; g.fillText(name, c.x + c.s / 2, c.y + c.s + 27); g.textAlign = 'left'; });
-    g.fillStyle = C.ink; g.beginPath(); g.roundRect(w / 2 - 70, h - 26, 140, 8, 4); g.fill();
+    else { g.font = `80px ${FONT.display}`; g.fillText('0', 60, 366); g.font = `600 27px ${FONT.text}`; g.fillText('janky frames at 120 Hz', 142, 318); g.fillStyle = pal.soft; g.font = `500 24px ${FONT.text}`; g.fillText('in one onboarding animation,', 142, 350, 278); g.fillText('on a budget Android phone', 142, 380, 278); }
+    apps.forEach(([, name, bg, fg], i) => { const c = cell(i), k = i === hot ? 1.1 : 1; g.save(); g.translate(c.x + c.s / 2, c.y + c.s / 2); g.scale(k, k); g.globalAlpha = pal.app; g.fillStyle = bg; g.beginPath(); g.roundRect(-c.s / 2, -c.s / 2, c.s, c.s, 28); g.fill(); g.scale(2.5, 2.5); g.translate(-12, -12); g.fillStyle = fg; g.fill(paths[i]); g.restore(); g.fillStyle = pal.ink; g.font = `600 20px ${FONT.text}`; g.textAlign = 'center'; g.fillText(name, c.x + c.s / 2, c.y + c.s + 27); g.textAlign = 'left'; });
+    g.fillStyle = pal.ink; g.beginPath(); g.roundRect(w / 2 - 70, h - 26, 140, 8, 4); g.fill();
     if (mode === 'anr') {
-      g.fillStyle = 'rgba(12,12,16,.62)'; g.fillRect(0, 0, w, h); g.save(); g.translate(0, -lift); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(26, 372, w - 52, 372, 44); g.fill(); g.fillStyle = C.ink;
-      g.font = `38px ${FONT.display}`; g.letterSpacing = '-1px'; g.fillText('UI isn’t', 60, 442); g.fillText('responding', 60, 484); g.letterSpacing = '0px'; g.fillStyle = '#55585F'; g.font = `500 25px ${FONT.text}`; g.fillText('It has lost its state.', 60, 526);
-      [['Close app', 560], ['Wait', 646]].forEach(([t, y], i) => { g.fillStyle = hot === 100 + i ? C.butter : '#ECEDEF'; g.beginPath(); g.roundRect(46, y, w - 92, 76, 24); g.fill(); g.fillStyle = C.ink; g.font = `700 29px ${FONT.text}`; g.fillText(t, 72, y + 48); }); g.restore();
+      g.fillStyle = 'rgba(12,12,16,.62)'; g.fillRect(0, 0, w, h); g.save(); g.translate(0, -lift); g.fillStyle = pal.card; g.beginPath(); g.roundRect(26, 372, w - 52, 372, 44); g.fill(); g.fillStyle = pal.ink;
+      g.font = `38px ${FONT.display}`; g.letterSpacing = '-1px'; g.fillText('UI isn’t', 60, 442); g.fillText('responding', 60, 484); g.letterSpacing = '0px'; g.fillStyle = pal.faint; g.font = `500 25px ${FONT.text}`; g.fillText('It has lost its state.', 60, 526);
+      [['Close app', 560], ['Wait', 646]].forEach(([t, y], i) => { g.fillStyle = hot === 100 + i ? C.butter : pal.key; g.beginPath(); g.roundRect(46, y, w - 92, 76, 24); g.fill(); g.fillStyle = hot === 100 + i ? C.ink : pal.ink; g.font = `700 29px ${FONT.text}`; g.fillText(t, 72, y + 48); }); g.restore();
     }
-  });
+  };
+  // The night's screen is only there once the lights ask for it (lights/lights.js), and drawn only while it shows.
+  const home = canvasTex(465, 1037, look(DAY)), drawDay = home.redraw; let dusk = null, light = 'day';
+  home.redraw = () => { if (light !== 'night' || !dusk) drawDay(); if (light !== 'day') dusk?.redraw(); };
   await stage.rest(); const ui = layer(0.09);
   ui.add(plate(1, 2.145, 0.08, 0.17, mat.plastic(C.ink, { roughness: 0.25 }), { bevel: 0.024 }), plate(1.012, 2.157, 0.03, 0.174, mat.metal('#D5D9DD'), { bevel: 0.01, at: [0, 0, -0.01] }));
-  const scr = screenMesh(home); scr.position.z = 0.0412; ui.add(scr, mesh(scr.geometry, sheen(), { cast: false, receive: false, at: [0, 0, 0.0425] }));
+  const scr = screenMesh(home); scr.position.z = 0.0412; scr.userData.screen = true; ui.add(scr, mesh(scr.geometry, sheen(), { cast: false, receive: false, at: [0, 0, 0.0425] }));
   ui.add(mesh(new THREE.CircleGeometry(0.026, 24), new THREE.MeshBasicMaterial({ color: '#08080a' }), { cast: false, at: [0, 0.965, 0.043] }));
 
   /* ---- State: knobs, faders and switches that keep moving ---- */
@@ -259,9 +267,14 @@ export default async function (stage, K) {
     if (mode === 'home' && v >= 97 && open > 0.93) set('anr'); else if (mode === 'anr' && v < 90) set('home');
     still += dt; if (still > 40 && mode === 'home' && !stage.reduced) set('sleep');
     if (Math.abs(spinV) > 0.13 && dizzy <= 0 && mode === 'home') { dizzy = 2.2; home.redraw(); } else if (dizzy > 0) { dizzy -= dt; if (dizzy <= 0) home.redraw(); }
+    // While the light changes hands his eyes do as they are told: where to, how far open, how big.
+    if (gaze) {
+      still = 0; dizzy = 0; drawAt -= dt; ex = gaze.x; ey = gaze.y; if ((gaze.open < 0.12) !== (lid < 0.12) || (drawAt < 0 && Math.hypot(ex - eyeX, ey - eyeY) + Math.abs(gaze.open - lid) + Math.abs(gaze.big - big) > 0.03)) { eyeX = ex; eyeY = ey; lid = gaze.open; big = gaze.big; shut = false; drawAt = 0.03; home.redraw(); }
+      return;
+    }
     if (mode !== 'home') return; nextBlink -= dt; const blink = nextBlink < 0; if (nextBlink < -0.14) nextBlink = 2 + ((t * 5.1) % 3);
-    ex = damp(ex, m.inside ? clamp((m.x - 0.35) * 1.4, -1, 1) : Math.sin(t * 0.5) * 0.7, 8, dt); ey = damp(ey, m.inside ? clamp((0.45 - m.y) * 1.2, -1, 1) : 0.1, 8, dt); drawAt -= dt;
-    if (blink !== shut || (drawAt < 0 && Math.hypot(ex - eyeX, ey - eyeY) > 0.05)) { eyeX = ex; eyeY = ey; shut = blink; drawAt = 0.04; home.redraw(); }
+    ex = damp(ex, m.inside ? clamp((m.x - 0.35) * 1.4, -1, 1) : Math.sin(t * 0.5) * 0.7, 8, dt); ey = damp(ey, m.inside ? clamp((0.45 - m.y) * 1.2, -1, 1) : 0.1, 8, dt); drawAt -= dt; const open = 1 - 0.6 * glare;
+    if (blink !== shut || (drawAt < 0 && Math.hypot(ex - eyeX, ey - eyeY) + Math.abs(open - lid) > 0.05)) { eyeX = ex; eyeY = ey; lid = open; shut = blink; drawAt = 0.04; home.redraw(); }
   }
 
   let p = 0, open = 0, focus = -1, pan = 0, fresh = true;
@@ -345,6 +358,23 @@ export default async function (stage, K) {
     tongue.quaternion.setFromUnitVectors(DOWN, hang.set(0, -1, 0).applyQuaternion(bellQ.copy(extras[2].g.quaternion).invert())).slerp(STILL, 0.35); tongue.rotateZ(Math.sin(t * 2.1) * 0.07);
     camera.position.set(0, 0, far); camera.lookAt(0, 0, 0);
   });
+
+  /* ---- The light, and the cord it hangs on ---- */
+  const parts = {
+    rig, layers, toys: extras.map((x) => x.g), screen: scr, lodger: pip, narrow: () => narrow, low: () => low,
+    /** The phone has arrived, and the page is at its top. */
+    settled: () => enter >= 9 && p < 0.3,
+    /** Which of its screens the phone shows: 'day', 'night' or 'both'. Returns the night's. */
+    light(which) { if (which !== 'day') dusk ??= canvasTex(465, 1037, look(NIGHT)); if (which !== light) { light = which; home.redraw(); } return dusk; },
+    /** Where the eyes on the screen look, and how far they are open; null leaves them to themselves. */
+    gaze(to) { gaze = to; if (!to && (lid !== 1 || big !== 1)) { lid = big = 1; home.redraw(); } },
+    /** A light shines in his face, from 0 to 1: he blinks, and squints as long as it does. */
+    dazzle(to) { if (to > 0.5 && glare <= 0.5 && nextBlink > 0) nextBlink = 0; glare = to; },
+    eyes: () => [-1, 1].map((s) => ({ x: 384 + 92 * (s * 0.32 + eyeX * 0.2), y: 204 + 92 * (eyeY * 0.16 + 0.06) })),
+  };
+  // By night the scene isn't there before its light is. By day that is fetched when the phone stands, or somebody puts out the light before, and nobody waits for it. If it can't be had, the studio's own lamps do.
+  const fetchLight = () => import('../lights/lights.js').then(({ hangLights }) => hangLights(stage, parts)).catch((e) => { console.info('3D: the light has no cord.', e); stage.own = false; if (stage.night) K.dim(scene, true); });
+  if (stage.night) await fetchLight(); else { let calm = 0; stage.onFrame((dt) => { if (calm < 0) return; calm = enter >= 9 ? calm + dt : 0; if (calm > 0.1 || stage.night) { calm = -1; fetchLight(); } }); }
 }
 
 /**

@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -60,6 +61,7 @@ import com.devbot.potfolio.content.Sdk
 import com.devbot.potfolio.content.ToySection
 import com.devbot.potfolio.stage.SceneStatus
 import com.devbot.potfolio.stage.WordsBehind
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.DrawableResource
@@ -69,7 +71,6 @@ import potfolio.shared.generated.resources.lighthouse_browser
 import potfolio.shared.generated.resources.lighthouse_phone
 import potfolio.shared.generated.resources.lighthouse_tower
 import potfolio.shared.generated.resources.spline_sans_mono
-import kotlin.math.roundToInt
 
 private const val FirstTag = "toy-lighthouse-first"
 private const val SceneTag = "toy-lighthouse-scene"
@@ -280,11 +281,15 @@ private fun Parts(sdks: List<Sdk>, sizes: BeaconPartsSizes, near: Boolean) {
     val ground = LocalGround.current
     Layout(
         content = {
-            CompositionLocalProvider(LocalGround provides ground.copy(ground = Toy.Cobalt, ink = Toy.White, soft = Toy.White)) {
+            CompositionLocalProvider(LocalGround provides sheetOf(Toy.Cobalt, Toy.White)) {
                 SdkCard(sdks[0], sizes, near)
             }
-            SmallCard(sdks[1], Color(0xFFFFB5CC), sizes, Res.drawable.lighthouse_phone, near) { beaconFlatPhone(it) }
-            SmallCard(sdks[2], Toy.Persimmon, sizes, Res.drawable.lighthouse_browser, near) { beaconFlatBrowser(it) }
+            CompositionLocalProvider(LocalGround provides sheetOf(Pink, soft = ground.soft)) {
+                SmallCard(sdks[1], sizes, Res.drawable.lighthouse_phone, near) { beaconFlatPhone(it) }
+            }
+            CompositionLocalProvider(LocalGround provides sheetOf(Toy.Persimmon, soft = ground.soft)) {
+                SmallCard(sdks[2], sizes, Res.drawable.lighthouse_browser, near) { beaconFlatBrowser(it) }
+            }
         },
         Modifier
             // More room than between the others, as the toys stand out of their cards.
@@ -320,7 +325,7 @@ private const val TowerAir = 1.0804f
 private const val TowerFoot = 27f
 
 /** The tower with its lower right corner at [corner] dp from this element's, on a card that ends [edge] dp right of it. */
-private fun DrawScope.tower(image: ImageBitmap?, sizes: BeaconPartsSizes, corner: Offset, edge: Float) {
+private fun DrawScope.tower(image: ImageBitmap?, sizes: BeaconPartsSizes, corner: Offset, edge: Float, dim: ColorFilter?) {
     val foot = Offset(size.width + corner.x.dp.toPx(), corner.y.dp.toPx())
     val wide = sizes.tower.dp.toPx()
     val tall = wide * 4 / 3
@@ -328,7 +333,7 @@ private fun DrawScope.tower(image: ImageBitmap?, sizes: BeaconPartsSizes, corner
     if (image == null) return beaconFlatTower(frame)
     // The picture has more air than its frame over the ball, and at the right for the shadow.
     clipRect(left = -size.width * 2, top = frame.top * 2 - foot.y, right = size.width + edge.dp.toPx(), bottom = foot.y) {
-        beaconPicture(image, Rect(frame.left, foot.y - tall * TowerAir, frame.left + wide * TowerAir, foot.y))
+        beaconPicture(image, Rect(frame.left, foot.y - tall * TowerAir, frame.left + wide * TowerAir, foot.y), dim)
     }
 }
 
@@ -337,21 +342,23 @@ private fun Modifier.card(color: Color): Modifier = drawBehind { drawRoundRect(c
 @Composable
 private fun SdkCard(sdk: Sdk, sizes: BeaconPartsSizes, near: Boolean) {
     val type = LocalToyType.current
+    val ground = LocalGround.current
+    val dim = dimmed()
     val tower = rememberPicture(Res.drawable.lighthouse_tower, near)
     // On a phone it stands on the words, and else on the box of code, behind its edge.
     val onWords = sizes.towerTop + sizes.tower * 4 / 3
-    val behind = if (sizes.narrow) Modifier.drawBehind { tower(tower, sizes, Offset(0f, onWords), edge = 0f) } else Modifier
+    val behind = if (sizes.narrow) Modifier.drawBehind { tower(tower, sizes, Offset(0f, onWords), edge = 0f, dim) } else Modifier
     val right = if (sizes.wide) sizes.edge else sizes.edge - 10f
-    Column(Modifier.card(Toy.Cobalt).then(behind).padding(sizes.edge.dp)) {
+    Column(Modifier.card(ground.ground).then(behind).padding(sizes.edge.dp)) {
         if (sizes.narrow) Spacer(Modifier.height((onWords - sizes.edge).dp))
-        val title = type.h2.copy(color = Toy.White, fontSize = sizes.sdkTitle.sp, letterSpacing = (-0.022).em)
+        val title = type.h2.copy(color = ground.ink, fontSize = sizes.sdkTitle.sp, letterSpacing = (-0.022).em)
         ToyText(sdk.name, title, heading = true, room = sizes.sdkWords)
         Tags(sdk, sizes.sdkWords)
         val size = if (sizes.wide || sizes.narrow) 17.sp else 18.sp
-        val words = type.body.copy(color = Toy.White, fontSize = size, lineHeight = 1.42.em)
+        val words = type.body.copy(color = ground.ink, fontSize = size, lineHeight = 1.42.em)
         ToyText(BeaconCopy.mirrors(sdk), words, Modifier.padding(bottom = 24.dp), balance = true, room = sizes.sdkWords)
         Spacer(Modifier.weight(1f))
-        val onBox = Modifier.drawBehind { tower(tower, sizes, Offset(right, TowerFoot), sizes.edge) }
+        val onBox = Modifier.drawBehind { tower(tower, sizes, Offset(right, TowerFoot), sizes.edge, dim) }
         sdk.install?.let { Install(it, sizes, if (sizes.narrow) Modifier else onBox) }
     }
 }
@@ -359,29 +366,30 @@ private fun SdkCard(sdk: Sdk, sizes: BeaconPartsSizes, near: Boolean) {
 @Composable
 private fun SmallCard(
     sdk: Sdk,
-    color: Color,
     sizes: BeaconPartsSizes,
     resource: DrawableResource,
     near: Boolean,
     flat: DrawScope.(Rect) -> Unit,
 ) {
     val type = LocalToyType.current
+    val ground = LocalGround.current
+    val dim = dimmed()
     val image = rememberPicture(resource, near)
     val room = sizes.cards[1] - sizes.edge * 2
     Column(
         Modifier
-            .card(color)
+            .card(ground.ground)
             .drawBehind {
                 val at = Rect(Offset(0f, -(sizes.rise + 4f).dp.toPx()), Size(size.width, size.width))
-                if (image == null) flat(at) else beaconPicture(image, at)
+                if (image == null) flat(at) else beaconPicture(image, at, dim)
             }
             .padding(start = sizes.edge.dp, end = sizes.edge.dp, bottom = sizes.edge.dp),
     ) {
         Spacer(Modifier.height((sizes.cards[1] - sizes.rise - 4f - sizes.pictureFoot).dp))
-        val title = type.h2.copy(color = Toy.Ink, fontSize = sizes.title.sp, lineHeight = 1.em, letterSpacing = (-0.022).em)
+        val title = type.h2.copy(color = ground.ink, fontSize = sizes.title.sp, lineHeight = 1.em, letterSpacing = (-0.022).em)
         ToyText(sdk.name, title, heading = true, room = room)
         Tags(sdk, room)
-        ToyText(BeaconCopy.about(sdk), type.body.copy(color = Toy.Ink, fontSize = 17.sp, lineHeight = 1.42.em), room = room)
+        ToyText(BeaconCopy.about(sdk), type.body.copy(color = ground.ink, fontSize = 17.sp, lineHeight = 1.42.em), room = room)
     }
 }
 
@@ -438,10 +446,11 @@ private fun Install(line: String, sizes: BeaconPartsSizes, modifier: Modifier) {
         delay(if (copied == BeaconCopy.Copied) 1_600 else 6_000)
         copied = null
     }
+    val sunk = lit(Color(0xFF0F2494), Color(0xFF0C1440))
     Row(
         modifier
             .fillMaxWidth()
-            .drawBehind { drawRoundRect(Color(0xFF0F2494), cornerRadius = CornerRadius(22.dp.toPx())) }
+            .drawBehind { drawRoundRect(sunk, cornerRadius = CornerRadius(22.dp.toPx())) }
             .padding(start = start.dp, end = 14.dp, top = if (sizes.narrow) 16.dp else 14.dp, bottom = 19.dp),
         Arrangement.SpaceBetween,
         Alignment.CenterVertically,

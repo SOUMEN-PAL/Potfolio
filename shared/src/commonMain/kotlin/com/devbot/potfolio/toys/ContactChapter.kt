@@ -326,7 +326,7 @@ private fun PanelShadow(sizes: ContactSizes) {
     val low = sizes.edge < 10f
     val soft = Shadow(
         radius = if (low) 34.dp else 40.dp,
-        color = Color(0xFF4A1507).copy(alpha = 0.5f),
+        color = lit(Color(0xFF4A1507), Color.Black).copy(alpha = 0.5f),
         spread = (-8).dp,
         offset = DpOffset(0.dp, if (low) 20.dp else 26.dp),
     )
@@ -336,6 +336,7 @@ private fun PanelShadow(sizes: ContactSizes) {
 /** What the keys are set in. Nothing goes through it to the scene behind. */
 @Composable
 private fun Panel(sizes: ContactSizes) {
+    val cap = lit(Toy.Ink, Night.card(Toy.Ink))
     Spacer(
         Modifier
             .outlined(corner = sizes.corner.dp)
@@ -345,7 +346,7 @@ private fun Panel(sizes: ContactSizes) {
                 drawRoundRect(Color.Black, Offset(0f, sizes.edge.dp.toPx()), size, round)
                 drawRoundRect(PanelLight, cornerRadius = round)
                 val line = 1.dp.toPx()
-                drawRoundRect(Toy.Ink, Offset(0f, line), Size(size.width, size.height - line), round)
+                drawRoundRect(cap, Offset(0f, line), Size(size.width, size.height - line), round)
             },
     )
 }
@@ -360,7 +361,8 @@ private fun Mail(email: String, lines: List<String>, style: TextStyle, marked: B
     ToyKey(
         { mailTo(email) },
         Modifier.outlined(corner = sizes.mailCorner.dp).semantics { contentDescription = "${ContactCopy.Ask} $email" },
-        Plastic.White,
+        // With the light off it is the one that glows.
+        if (LocalNight.current) Plastic.Ink else Plastic.White,
         sides = sizes.mailSides.dp,
         corner = sizes.mailCorner.dp,
     ) {
@@ -456,11 +458,12 @@ private fun PileLabel(status: SceneStatus) {
  */
 @Composable
 private fun BoxFront(stage: Stage, status: SceneStatus) {
+    val wall = lit(Toy.Ink, Night.card(Toy.Ink))
     Spacer(
         Modifier
-            .drawBehind { if (status != SceneStatus.Ready) drawRect(Toy.Ink) }
+            .drawBehind { if (status != SceneStatus.Ready) drawRect(wall) }
             .padding(top = 12.dp)
-            .panelBehind(stage, Scene, "front", Toy.Ink, 0.dp),
+            .panelBehind(stage, Scene, "front", wall, 0.dp),
     )
 }
 
@@ -474,6 +477,7 @@ private fun Tape(pile: PileState, sizes: ContactSizes) {
     val type = LocalToyType.current
     val style = type.body.copy(color = Color(0xFF3E3318), fontSize = sizes.tape.sp, lineHeight = 1.3.em, fontWeight = FontWeight.SemiBold)
     val large = type.h2.toSpanStyle().copy(color = Toy.Ink, fontSize = sizes.tape.sp, letterSpacing = (-0.02).em)
+    val tape = lit(Color(0xFFF3E7C4), Color(0xFFCFC29C))
     val words = remember(large) {
         buildAnnotatedString {
             withStyle(large) { append(ContactCopy.Tape) }
@@ -489,7 +493,7 @@ private fun Tape(pile: PileState, sizes: ContactSizes) {
             }
             .outlined()
             .dropShadow(TornTape, Shadow(4.dp, Color.Black.copy(alpha = 0.4f), offset = DpOffset(0.dp, 3.dp)))
-            .drawBehind { drawOutline(TornTape.createOutline(size, layoutDirection, this), Color(0xFFF3E7C4)) }
+            .drawBehind { drawOutline(TornTape.createOutline(size, layoutDirection, this), tape) }
             .padding(start = sizes.tapeSides.dp, end = sizes.tapeSides.dp, top = sizes.tapeTop.dp, bottom = (sizes.tapeTop + 1f).dp),
     ) { BasicText(words, style = style, softWrap = false) }
 }

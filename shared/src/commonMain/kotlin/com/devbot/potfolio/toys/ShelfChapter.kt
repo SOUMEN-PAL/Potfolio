@@ -464,7 +464,7 @@ private fun Keys(shelf: ShelfState, sizes: ShelfSizes) {
 
     @Composable
     fun Step(label: String, by: Int, key: String) =
-        Cap({ shelf.press(key) }, Plastic.White, Modifier.semantics { contentDescription = label }) { Chevron(by) }
+        Cap({ shelf.press(key) }, Plastic.White, Modifier.semantics { contentDescription = label }) { Chevron(by, it.color) }
 
     if (!sizes.signs) Step(ShelfCopy.Previous, -1, "back")
     Screen()
@@ -476,7 +476,7 @@ private val YellowKey = Plastic(Toy.Butter, Toy.Ink)
 
 /** An arrow head that points left for -1 and right for 1. */
 @Composable
-private fun Chevron(way: Int) {
+private fun Chevron(way: Int, ink: Color) {
     Spacer(
         Modifier.size(22.dp).drawBehind {
             val u = size.width / 24f
@@ -485,7 +485,7 @@ private fun Chevron(way: Int) {
                 lineTo((12f + 4.5f * way) * u, 12f * u)
                 lineTo((12f - 2.5f * way) * u, 19f * u)
             }
-            drawPath(path, Toy.Ink, style = Stroke(3.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, ink, style = Stroke(3.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
         },
     )
 }

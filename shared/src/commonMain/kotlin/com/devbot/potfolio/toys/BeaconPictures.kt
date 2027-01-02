@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
@@ -25,7 +27,6 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.getDrawableResourceBytes
 import org.jetbrains.compose.resources.getSystemResourceEnvironment
-import kotlin.math.roundToInt
 
 /*
  * The photographs of the scene's own toys that lie on the chapter's cards, and what is drawn in
@@ -56,10 +57,11 @@ internal fun rememberPicture(resource: DrawableResource, near: Boolean): ImageBi
 }
 
 /** Draws [image] smaller than it is, and still smooth. */
-internal fun DrawScope.beaconPicture(image: ImageBitmap, at: Rect) = drawImage(
+internal fun DrawScope.beaconPicture(image: ImageBitmap, at: Rect, dim: ColorFilter? = null) = drawImage(
     image,
     dstOffset = IntOffset(at.left.roundToInt(), at.top.roundToInt()),
     dstSize = IntSize(at.width.roundToInt(), at.height.roundToInt()),
+    colorFilter = dim,
     filterQuality = FilterQuality.Medium,
 )
 

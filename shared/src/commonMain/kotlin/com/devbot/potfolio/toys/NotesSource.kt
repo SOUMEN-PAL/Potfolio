@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -90,6 +91,7 @@ private const val StampTag = "toy-notes-stamp"
 /** Words on the sky blue card. */
 private val OnSky = Color(0xFF24344B)
 private val IssueInk = Color(0xFF6A6E75)
+private val InkByNight = Color(0xFF8EA2FF)
 
 /** The big stamp on the card, and the visitor's small one. Pressed before the scene is there, they come down once it is. */
 @Stable
@@ -153,6 +155,7 @@ internal fun NotesSource(page: ToyPageState, portfolio: Portfolio, desk: () -> F
     LaunchedEffect(stamp, status) { stamp.sceneIs(status) }
     DisposableEffect(stamp) { onDispose(stamp::forget) }
 
+    val sky = sheetOf(Toy.Sky, ground.ink, OnSky)
     if (!flat) ReadLast(CardTag, last = StampTag)
     Layout(
         content = {
@@ -166,14 +169,17 @@ internal fun NotesSource(page: ToyPageState, portfolio: Portfolio, desk: () -> F
             Spacer(
                 Modifier
                     .layoutId(NotesSourcePart.Card)
-                    .background(Toy.Sky, RoundedCornerShape(sizes.corner.dp))
-                    .panelBehind(stage, Scene, "card", Toy.Sky, sizes.corner.dp)
+                    .background(sky.ground, RoundedCornerShape(sizes.corner.dp))
+                    .panelBehind(stage, Scene, "card", sky.ground, sizes.corner.dp)
                     .outlined(corner = sizes.corner.dp),
             )
             if (!flat) Spacer(over.layoutId(NotesSourcePart.Cover).pointerHoverIcon(PointerIcon.Default))
-            CardWords(portfolio.firstPr, sizes, stamp, view, { free }, over.layoutId(NotesSourcePart.Words))
+            // Its rings stay as they are by day, when the card has no ground of its own.
+            CompositionLocalProvider(LocalGround provides if (LocalNight.current) sky else ground) {
+                CardWords(portfolio.firstPr, sizes, stamp, view, { free }, over.layoutId(NotesSourcePart.Words))
+            }
             if (flat) {
-                NotesInk(NotesMark.Merged, NotesCopy.Merged, Toy.Cobalt, Modifier.layoutId(NotesSourcePart.Ink), turn = { -8f })
+                NotesInk(NotesMark.Merged, NotesCopy.Merged, lit(Toy.Cobalt, InkByNight), Modifier.layoutId(NotesSourcePart.Ink), turn = { -8f })
             } else {
                 Spacer(Modifier.layoutId(NotesSourcePart.Ink))
                 StampWindow(stage, stamp, above = { swing }, aside = { aside }, Modifier.layoutId(NotesSourcePart.Scene).testTag(StampTag))
@@ -263,7 +269,7 @@ private fun CardWords(
     Column(modifier) {
         val project = type.h2.copy(ground.ink, sizes.project.sp, lineHeight = 0.95.em)
         ToyText(NotesCopy.project(pr), project, heading = true, balance = true, room = sizes.words)
-        ToyText(pr.body, type.lead.copy(OnSky), Modifier.padding(top = 18.dp), room = sizes.words)
+        ToyText(pr.body, type.lead.copy(lit(OnSky, ground.soft)), Modifier.padding(top = 18.dp), room = sizes.words)
         FlowRow(
             Modifier.padding(top = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -279,7 +285,7 @@ private fun CardWords(
             LinkedText(
                 NotesCopy.Hint,
                 NotesCopy.PickSpot,
-                type.body.copy(OnSky),
+                type.body.copy(lit(OnSky, ground.soft)),
                 { view.then(free(), stamp::dab) },
                 Modifier.padding(top = 26.dp),
                 room = minOf(sizes.words, type.body.fontSize.value * 25f),
@@ -323,7 +329,7 @@ private fun UpstreamRow(row: Upstream, sizes: NotesRowSizes, lean: Float, last: 
     Layout(
         content = {
             val mark = Modifier.size(sizes.mark.width.dp, markTall.dp).semantics { text = AnnotatedString(row.state.spoken) }
-            NotesInk(cut, row.state.mark, if (row.state == Upstream.State.Issue) IssueInk else Toy.Cobalt, mark, turn::value, grown::value)
+            NotesInk(cut, row.state.mark, if (row.state == Upstream.State.Issue) lit(IssueInk, Night.Faint) else lit(Toy.Cobalt, InkByNight), mark, turn::value, grown::value)
             Underlined(row.project, name, sizes.nameRoom, hovered)
             ToyText(row.about, about, balance = true, room = sizes.aboutRoom)
             Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

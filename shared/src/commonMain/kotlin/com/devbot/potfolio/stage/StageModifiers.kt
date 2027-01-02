@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -59,6 +60,7 @@ private data class GroundElement(val stage: Stage, val scene: String, val color:
 private class GroundNode(var stage: Stage, var scene: String, var color: Color, var corner: Dp) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
     private val shape = Path()
+    private var at: Rect? = null
 
     fun update(stage: Stage, scene: String, color: Color, corner: Dp) {
         if (stage !== this.stage || scene != this.scene) this.stage.remove(this.scene)
@@ -66,6 +68,7 @@ private class GroundNode(var stage: Stage, var scene: String, var color: Color, 
         this.scene = scene
         this.color = color
         this.corner = corner
+        tell()
         invalidateDraw()
     }
 
@@ -78,13 +81,21 @@ private class GroundNode(var stage: Stage, var scene: String, var color: Color, 
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val density = requireDensity().density
-        val at = coordinates.positionInWindow() / density
-        stage.ground(scene, at.x, at.y, coordinates.size.width / density, coordinates.size.height / density, color, corner.value)
+        at = coordinates.box(requireDensity().density)
+        tell()
+    }
+
+    /** Also when only the colour is another one, as the light goes off. */
+    private fun tell() {
+        val at = at ?: return
+        stage.ground(scene, at.left, at.top, at.width, at.height, color, corner.value)
     }
 
     override fun onDetach() = stage.remove(scene)
 }
+
+/** Where this is in the window, in dp. */
+private fun LayoutCoordinates.box(density: Float) = Rect(positionInWindow() / density, Size(size.width / density, size.height / density))
 
 /**
  * Cuts a window the size of this element in the page, through which [scene] shows. What the element
@@ -215,15 +226,21 @@ private data class PanelElement(val stage: Stage, val scene: String, val key: St
     override fun create() = PanelNode(this)
     override fun update(node: PanelNode) {
         node.panel = this
+        node.tell()
     }
 }
 
 private class PanelNode(var panel: PanelElement) : Modifier.Node(), GlobalPositionAwareModifierNode {
+    private var at: Rect? = null
+
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val density = requireDensity().density
-        val at = coordinates.positionInWindow() / density
-        val size = coordinates.size
-        with(panel) { stage.panel(scene, key, at.x, at.y, size.width / density, size.height / density, color, corner.value) }
+        at = coordinates.box(requireDensity().density)
+        tell()
+    }
+
+    fun tell() {
+        val at = at ?: return
+        with(panel) { stage.panel(scene, key, at.left, at.top, at.width, at.height, color, corner.value) }
     }
 
     override fun onDetach() = with(panel) { stage.panel(scene, key, 0f, 0f, 0f, 0f, color, 0f) }

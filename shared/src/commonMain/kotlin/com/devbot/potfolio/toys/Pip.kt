@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -44,14 +43,16 @@ import kotlin.time.TimeSource
  * What Pip is up to in the nav: he looks at the pointer, leans when the page scrolls fast, blinks,
  * and nods off when nothing happens for a while.
  *
- * Everything is read while drawing, and his eyes ask for frames only until they have got where
- * they are looking, so a quiet page isn't drawn again for him except when he blinks.
+ * Whoever asks for a frame has the whole page drawn anew, and the pointer moves all the time. So his
+ * eyes don't ask for any: they go their way beside the page, and it is drawn when one can see that they moved.
  */
 @Stable
 class PipFace(private val reduced: Boolean, private val scope: CoroutineScope) {
     /** His middle, in dp from the window's top left corner. */
     var place = Offset.Zero
 
+    /** Where his eyes are, and where they are drawn. */
+    private var eyes = Offset.Zero
     private var look by mutableStateOf(Offset.Zero)
     private val lids = Animatable(1f)
     private var asleep by mutableStateOf(false)
@@ -128,14 +129,13 @@ class PipFace(private val reduced: Boolean, private val scope: CoroutineScope) {
         stirred.trySend(Unit)
         while (true) {
             stirred.receive()
-            var last = 0L
+            var last = TimeSource.Monotonic.markNow()
             do {
-                val there = withFrameNanos { now ->
-                    // In sixtieths of a second. After a pause, the first frame counts as one.
-                    val steps = if (last == 0L) 1f else ((now - last) / 16_666_667f).coerceIn(0f, 4f)
-                    last = now
-                    step(steps)
-                }
+                delay(Tick)
+                // In sixtieths of a second. At least a bit of one, or he would never get there where time stands still.
+                val steps = (last.elapsedNow() / Tick).toFloat().coerceIn(0.25f, 4f)
+                last = TimeSource.Monotonic.markNow()
+                val there = step(steps)
             } while (!there)
         }
     }
@@ -146,10 +146,11 @@ class PipFace(private val reduced: Boolean, private val scope: CoroutineScope) {
         scrolled = 0f
         lean += ((perStep * 0.35f).coerceIn(-26f, 26f) - lean) * share(0.18f, steps)
         val goal = glance(pointer - place) + Offset(0f, lean * 0.1f)
-        val next = look + (goal - look) * share(0.2f, steps)
+        val next = eyes + (goal - eyes) * share(0.2f, steps)
         val there = (goal - next).getDistance() < 0.02f && abs(lean) < 0.05f
         if (there) lean = 0f
-        look = if (there) goal else next
+        eyes = if (there) goal else next
+        if ((eyes - look).getDistance() > (if (there) Seen / 3 else Seen)) look = eyes
         return there
     }
 
@@ -175,6 +176,10 @@ class PipFace(private val reduced: Boolean, private val scope: CoroutineScope) {
 
     private companion object {
         val NodOff = 25.seconds
+        val Tick = (1.0 / 60).seconds
+
+        /** As far as his eyes go before he is drawn again, on the draft's 40 units: half a pixel on a sharp screen. And a third of it once they rest. */
+        const val Seen = 0.3f
 
         val Shut by lazy {
             Path().apply {

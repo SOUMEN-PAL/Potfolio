@@ -49,6 +49,8 @@ private class WebStage : Stage {
         scene: String, key: String, x: Float, y: Float, width: Float, height: Float, color: Color, corner: Float,
     ) = panelJs(scene, key, x, y, width, height, if (width > 0f) color.css() else "", corner)
 
+    override fun night(chapter: String, on: Boolean) = nightJs(chapter, on)
+
     override fun aim(chapter: String) = aimJs(chapter)
 
     override fun remove(chapter: String) = removeJs(chapter)
@@ -104,6 +106,9 @@ private fun wordsJs(
 private fun panelJs(
     scene: String, key: String, x: Float, y: Float, w: Float, h: Float, color: String, corner: Float,
 ): Unit = js("{ if (window.toyStage) window.toyStage.panel(scene, key, x, y, w, h, color, corner); }")
+
+private fun nightJs(chapter: String, on: Boolean): Unit =
+    js("{ if (window.toyStage) window.toyStage.night(chapter, on); }")
 
 private fun aimJs(chapter: String): Unit = js("{ if (window.toyStage) window.toyStage.aim(chapter); }")
 

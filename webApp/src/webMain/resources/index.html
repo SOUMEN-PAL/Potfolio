@@ -22,6 +22,13 @@
          browser asks for what it needs first. -->
     <script>
         document.documentElement.classList.remove('plain');
+        // The visitor left the light off the last time (Night.web.kt): the loading screen and the page open in the dark.
+        try {
+            if (localStorage.getItem('toy-light') === 'off') {
+                document.documentElement.classList.add('night');
+                document.querySelector('meta[name=theme-color]').content = '#111011';
+            }
+        } catch (e) { /* Nothing may be stored here, and the light is on. */ }
         (function () {
             function fetchAhead(rel, href, as, priority) {
                 var link = document.createElement('link');
@@ -63,9 +70,13 @@
                 fetchAhead('preload', file, /\.wasm$/.test(file) ? 'fetch' : 'script');
             });
             // The 3D: three.js, the engine and the opening's scene, which stage/host.js asks for when the page is
-            // there. They let everything above go first. For a link to a chapter host.js fetches that one's scene.
+            // there. They let everything above go first. For a link to a chapter host.js fetches that one's scene. In the
+            // dark the opening needs its light, too.
             ['three/three.module.min', 'three/RoundedBoxGeometry', 'three/SVGLoader', 'three/BufferGeometryUtils', 'state',
-                'kit', 'engine'].concat(location.hash.length > 1 ? [] : 'scenes/top').forEach(function (script) {
+                'kit', 'engine'].concat(location.hash.length > 1 ? [] : 'scenes/top').concat(
+                location.hash.length > 1 || !document.documentElement.classList.contains('night') ? [] :
+                    ['lights', 'night', 'cord', 'sides', 'masks'].map(function (part) { return 'lights/' + part; })
+            ).forEach(function (script) {
                 fetchAhead('modulepreload', 'stage/' + script + '.js', null, 'low');
             });
         })();

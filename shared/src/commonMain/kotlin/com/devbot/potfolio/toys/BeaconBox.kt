@@ -184,13 +184,15 @@ internal class BeaconState(private val stage: Stage) {
 internal fun BeaconControlBox(box: BeaconState, sizes: BeaconSizes, modifier: Modifier, onSend: () -> Unit) {
     // Where the box is wide and low, what it says about the words is under them.
     val across = sizes.stacked && !sizes.narrow
+    val cap = lit(Toy.White, LocalGround.current.card)
+    val side = lit(Color(0xFFD9A21A), Night.KeySide)
     Box(
         modifier
             .semantics { contentDescription = BeaconCopy.Box }
             .drawBehind {
                 val corner = CornerRadius(28.dp.toPx())
-                drawRoundRect(Color(0xFFD9A21A), Offset(0f, 11.dp.toPx()), size, corner)
-                drawRoundRect(Toy.White, cornerRadius = corner)
+                drawRoundRect(side, Offset(0f, 11.dp.toPx()), size, corner)
+                drawRoundRect(cap, cornerRadius = corner)
             }
             // The scene is behind it, and must not get what is meant for the box.
             .pointerInput(Unit) { detectTapGestures { } }
@@ -238,6 +240,7 @@ private fun Fields(box: BeaconState, sizes: BeaconSizes, onSend: () -> Unit) {
 
 private val FieldPlastic = Color(0xFFF0EEE6)
 private val FieldInk = Color(0xFF5A5648)
+private val FieldByNight = Color(0xFF15110D)
 
 /**
  * How far the words in a field scroll to show the cursor: only as far as they must. The page's own rule keeps clear of its
@@ -304,6 +307,8 @@ private fun Field(
         lineHeight = 1.3.em,
         fontWeight = FontWeight.Medium,
     )
+    val plastic = lit(FieldPlastic, FieldByNight)
+    val ink = LocalGround.current.ink
     val limit = remember(most) { BeaconAtMost(most, onTyped) }
     if (lines > 1 && focused) {
         DisposableEffect(state) {
@@ -318,11 +323,11 @@ private fun Field(
             .height(height.dp)
             .drawBehind {
                 val corner = 16.dp.toPx()
-                drawRoundRect(FieldPlastic, cornerRadius = CornerRadius(corner))
+                drawRoundRect(plastic, cornerRadius = CornerRadius(corner))
                 if (!focused) return@drawBehind
                 val out = 2.5.dp.toPx()
                 drawRoundRect(
-                    Toy.Ink,
+                    ink,
                     Offset(-out, -out),
                     Size(size.width + out * 2, size.height + out * 2),
                     CornerRadius(corner + out),
@@ -332,7 +337,7 @@ private fun Field(
             .sunk(corner = 16.dp, blur = 4.dp, Color(0xFF3C2800).copy(alpha = 0.16f))
             .fieldKeys(),
     ) {
-        val label = type.small.copy(color = FieldInk, fontWeight = FontWeight.Bold, lineHeight = 1.466.em)
+        val label = type.small.copy(color = lit(FieldInk, Night.Faint), fontWeight = FontWeight.Bold, lineHeight = 1.466.em)
         Box(
             Modifier
                 .width(86.dp)
@@ -358,7 +363,7 @@ private fun Field(
                 onKeyboardAction = onEnter?.let { enter -> KeyboardActionHandler { enter() } },
                 lineLimits = if (lines == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(lines, lines),
                 interactionSource = source,
-                cursorBrush = SolidColor(Toy.Ink),
+                cursorBrush = SolidColor(ink),
                 decorator = { field ->
                     Box(Modifier.height(height.dp).padding(top = above.dp)) {
                         // At rest, words that go on out of sight end in a "…".
@@ -413,7 +418,7 @@ private fun Controls(box: BeaconState, sizes: BeaconSizes, onSend: () -> Unit) {
         Spacer(Modifier.height(if (sizes.narrow) 13.dp else if (sizes.low) 14.dp else 17.dp))
         val light = animateColorAsState(
             when (box.light) {
-                BeaconState.Light.Off -> KeyPutty
+                BeaconState.Light.Off -> lit(KeyPutty, Night.KeyOnSheet)
                 BeaconState.Light.Busy -> Toy.Butter
                 BeaconState.Light.Done -> Color(0xFF1FA463)
                 BeaconState.Light.Gull -> Toy.Persimmon
@@ -442,6 +447,7 @@ private fun Kinds(box: BeaconState, sizes: BeaconSizes) {
     val rim = if (sizes.narrow) 5.dp else 6.dp
     val focus = remember { BeaconMessageKind.entries.map { FocusRequester() } }
     val input = LocalInputModeManager.current
+    val tray = lit(Color(0xFFE4E1D6), FieldByNight)
     Layout(
         content = {
             for (kind in BeaconMessageKind.entries) KindKey(box, kind, sizes, focus[kind.ordinal])
@@ -465,7 +471,7 @@ private fun Kinds(box: BeaconState, sizes: BeaconSizes) {
                 }
                 true
             }
-            .drawBehind { drawRoundRect(Color(0xFFE4E1D6), cornerRadius = CornerRadius(19.dp.toPx())) }
+            .drawBehind { drawRoundRect(tray, cornerRadius = CornerRadius(19.dp.toPx())) }
             .padding(start = rim, end = rim, top = rim, bottom = rim + 5.dp),
     ) { keys, constraints ->
         val gap = rim.toPx()
@@ -487,8 +493,10 @@ private fun Kinds(box: BeaconState, sizes: BeaconSizes) {
 private fun KindKey(box: BeaconState, kind: BeaconMessageKind, sizes: BeaconSizes, focus: FocusRequester) {
     val on = box.kind == kind
     val source = remember { MutableInteractionSource() }
-    val cap = animateColorAsState(if (on) Toy.Ink else Toy.White, timed(120))
-    val words = animateColorAsState(if (on) Toy.White else Toy.Ink, timed(120))
+    val plastic = if (on) Plastic(Toy.Ink, Toy.White, Color.Black) else Plastic(Toy.White, Toy.Ink, KeyPutty)
+    val made = if (!LocalNight.current) plastic else (if (on) Plastic.Ink else Plastic.White).lit()
+    val cap = animateColorAsState(made.cap, timed(120))
+    val words = animateColorAsState(made.on, timed(120))
     val down = animateFloatAsState(if (on) 4f else 0f, timed(160, Pop))
     Box(
         Modifier
@@ -507,7 +515,7 @@ private fun KindKey(box: BeaconState, kind: BeaconMessageKind, sizes: BeaconSize
             .drawBehind {
                 val corner = CornerRadius(13.dp.toPx())
                 val side = (5f - down.value).coerceAtLeast(1f)
-                drawRoundRect(if (on) Color.Black else KeyPutty, Offset(0f, side.dp.toPx()), size, corner)
+                drawRoundRect(made.side, Offset(0f, side.dp.toPx()), size, corner)
                 drawRoundRect(cap.value, cornerRadius = corner)
             }
             .height(44.dp)

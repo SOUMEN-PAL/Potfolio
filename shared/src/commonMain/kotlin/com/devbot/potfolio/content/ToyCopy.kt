@@ -50,6 +50,10 @@ object ToyCopy {
     const val Pull = "Pull it apart"
     const val PullLabel = "Pull the phone apart"
 
+    /** The switch in the bar, which is on by day, and the cord in the opening, which does the same. */
+    const val Light = "Light"
+    const val LightCord = "Light cord"
+
     /** Over the first of the five layers. */
     const val StackIntro = "These five are the Bluetooth stack I built to talk to EV chargers, from the screen down to the radio."
 

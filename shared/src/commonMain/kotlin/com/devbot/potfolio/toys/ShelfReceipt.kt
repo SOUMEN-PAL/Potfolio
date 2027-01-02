@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +34,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -253,6 +254,7 @@ private val RedSide = Color(0xFFB33416)
 /** The printer's red bar, and the receipt that hangs out of it. */
 @Composable
 private fun Till(shelf: ShelfState, sizes: ReceiptSizes, onPick: (Int) -> Unit) {
+    val shade = lit(Color(0xFF8A1C45), Color.Black)
     Box {
         Spacer(
             Modifier.fillMaxWidth().height(46.dp).redPlastic(corner = 20f) { 9f }.drawBehind {
@@ -267,7 +269,7 @@ private fun Till(shelf: ShelfState, sizes: ReceiptSizes, onPick: (Int) -> Unit) 
         Box(Modifier.padding(start = sizes.drop.dp, end = sizes.drop.dp, top = 24.dp)) {
             // Its shadow has a layer of its own, which is kept. Without, all of it would be blurred again for every frame of a
             // scroll, anywhere on the page: 20 ms each on a sharp screen.
-            val soft = Shadow(30.dp, Color(0xFF8A1C45).copy(alpha = 0.26f), offset = DpOffset(0.dp, 14.dp))
+            val soft = Shadow(30.dp, shade.copy(alpha = 0.26f), offset = DpOffset(0.dp, 14.dp))
             Spacer(Modifier.matchParentSize().graphicsLayer().softShadow(Torn, soft))
             Paper(shelf, sizes, onPick)
         }
@@ -280,7 +282,7 @@ private fun Paper(shelf: ShelfState, sizes: ReceiptSizes, onPick: (Int) -> Unit)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Toy.White, Torn)
+            .background(lit(Toy.White, LocalGround.current.card), Torn)
             .drawBehind {
                 // The bar's shade on it.
                 val dark = listOf(Toy.Ink.copy(alpha = 0.24f), Toy.Ink.copy(alpha = 0f))
@@ -295,13 +297,18 @@ private fun Paper(shelf: ShelfState, sizes: ReceiptSizes, onPick: (Int) -> Unit)
         }
         Sum(shelf)
         Bars()
-        val foot = LocalToyType.current.body.copy(color = Toy.Ink, fontWeight = FontWeight.SemiBold)
+        val foot = LocalToyType.current.body.copy(color = printed(), fontWeight = FontWeight.SemiBold)
         FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween) {
             BasicText(ShelfCopy.Barcode, style = foot, softWrap = false)
             BasicText(ShelfCopy.Thanks, style = foot, softWrap = false)
         }
     }
 }
+
+/** What the receipt is printed in. */
+@Composable
+@ReadOnlyComposable
+private fun printed(): Color = lit(Toy.Ink, Night.Moon)
 
 /** Paper torn off along a printer's teeth. */
 private object Torn : Shape {
@@ -336,21 +343,23 @@ private fun ReceiptRow(item: ShelfItem, on: Boolean, sizes: ReceiptSizes, onPick
     val over = remember { MutableInteractionSource() }
     val rowHovered by over.collectIsHoveredAsState()
     val stroke = animateFloatAsState(if (on) 1f else 0f, timed(420, PenEase))
+    val ink = printed()
+    val marker = lit(Toy.Butter, Color(0xFF6A4E10))
     Row(
         Modifier
             .seenBy(LocalReadersPlace.current, ShelfCopy.rowLinkLabel(item))
             .height(72.dp)
             .hoverable(over)
-            .drawBehind { pen(stroke.value, sizes.rowSides.dp.toPx()) },
+            .drawBehind { pen(marker, stroke.value, sizes.rowSides.dp.toPx()) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val semi = type.body.copy(color = Toy.Ink, fontWeight = FontWeight.SemiBold)
+        val semi = type.body.copy(color = ink, fontWeight = FontWeight.SemiBold)
         Layout(
             content = {
                 Mini(item, tilted = on || rowHovered)
-                val name = type.h2.copy(Toy.Ink, sizes.rowName.sp, letterSpacing = (-0.012).em, lineHeight = 1.15.em)
+                val name = type.h2.copy(ink, sizes.rowName.sp, letterSpacing = (-0.012).em, lineHeight = 1.15.em)
                 BasicText(item.name, if (hovered) Modifier.underlined(name) else Modifier, name, softWrap = false)
-                val small = type.body.copy(if (on) Toy.Ink else RowSoft, sizes.rowText.sp, lineHeight = 1.35.em)
+                val small = type.body.copy(if (on) ink else lit(RowSoft, Night.Faint), sizes.rowText.sp, lineHeight = 1.35.em)
                 BasicText(ShelfCopy.rowTags(item), style = small, softWrap = false, overflow = TextOverflow.Ellipsis)
                 val date = if (m.width < 620f) semi.copy(fontSize = sizes.rowText.sp, lineHeight = 1.35.em) else semi
                 BasicText(item.year, style = date.copy(fontFeatureSettings = "tnum"), softWrap = false)
@@ -361,7 +370,7 @@ private fun ReceiptRow(item: ShelfItem, on: Boolean, sizes: ReceiptSizes, onPick
                 .press(source, onPick, role = Role.RadioButton)
                 .picked(on)
                 .padding(vertical = 8.dp)
-                .focusRing(source, corner = 10.dp, color = Toy.Ink),
+                .focusRing(source, corner = 10.dp, color = ink),
         ) { measurables, constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
@@ -395,7 +404,7 @@ private val RowSoft = Color(0xFF5B5D66)
 private val PenEase = CubicBezierEasing(0.6f, 0f, 0.2f, 1f)
 
 /** A stroke of a highlighter pen over the row and [sides] further, [drawn] so far from its left end. */
-private fun DrawScope.pen(drawn: Float, sides: Float) {
+private fun DrawScope.pen(color: Color, drawn: Float, sides: Float) {
     if (drawn <= 0f) return
     val at = Offset(2.dp.toPx() - sides, 5.dp.toPx())
     val far = Size(size.width + sides * 2 - 4.dp.toPx(), size.height - 11.dp.toPx())
@@ -406,7 +415,7 @@ private fun DrawScope.pen(drawn: Float, sides: Float) {
     withTransform({
         scale(drawn, 1f, Offset(at.x, size.height / 2))
         rotate(-0.35f, Offset(at.x, size.height / 2))
-    }) { drawPath(stroke, Toy.Butter) }
+    }) { drawPath(stroke, color) }
 }
 
 /** The project as a small phone, or a small stack of servers. The one in front, or under the pointer, is [tilted]. */
@@ -419,7 +428,7 @@ private fun Mini(item: ShelfItem, tilted: Boolean) {
         scaleY = scaleX
     }
     val (case, picture) = Minis[item.key] ?: return Spacer(tilt.size(32.dp, 47.dp).drawBehind { tower() })
-    val ring = Toy.Ink.copy(alpha = 0.14f)
+    val ring = lit(Toy.Ink.copy(alpha = 0.14f), Color.White.copy(alpha = 0.16f))
     Box(
         tilt.size(32.dp, 60.dp).drawBehind {
             val out = 1.dp.toPx()
@@ -478,19 +487,20 @@ private fun DrawScope.tower() {
 private fun Sum(shelf: ShelfState) {
     val m = LocalToyMetrics.current
     val type = LocalToyType.current
+    val ink = printed()
     Column(
         Modifier
             .padding(top = 16.dp)
             .drawBehind {
                 val line = 3.dp.toPx()
                 val dash = PathEffect.dashPathEffect(floatArrayOf(line * 2, line))
-                drawLine(Toy.Ink.copy(alpha = 0.3f), Offset(0f, line / 2), Offset(size.width, line / 2), line, pathEffect = dash)
+                drawLine(ink.copy(alpha = 0.3f), Offset(0f, line / 2), Offset(size.width, line / 2), line, pathEffect = dash)
             }
             .padding(top = 19.dp),
         Arrangement.spacedBy(6.dp),
     ) {
-        val big = type.h2.copy(Toy.Ink, if (m.width < 620f) 19.sp else 22.sp, letterSpacing = (-0.015).em, lineHeight = 1.2.em)
-        val body = type.body.copy(color = Toy.Ink)
+        val big = type.h2.copy(ink, if (m.width < 620f) 19.sp else 22.sp, letterSpacing = (-0.015).em, lineHeight = 1.2.em)
+        val body = type.body.copy(color = ink)
         @Composable
         fun Line(what: String, sum: String, style: TextStyle, sumStyle: TextStyle) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -508,6 +518,7 @@ private fun Sum(shelf: ShelfState) {
 @Composable
 private fun Bars() {
     val bars = remember { code39(ShelfCopy.Barcode) }
+    val ink = printed()
     Spacer(
         Modifier
             .padding(top = 22.dp)
@@ -522,7 +533,7 @@ private fun Bars() {
                 for (bar in bars) {
                     val from = (bar.first * unit).roundToInt().toFloat()
                     val to = ((bar.last + 1) * unit).roundToInt().toFloat()
-                    drawRect(Toy.Ink, Offset(from, 0f), Size(to - from, size.height))
+                    drawRect(ink, Offset(from, 0f), Size(to - from, size.height))
                 }
             },
     )

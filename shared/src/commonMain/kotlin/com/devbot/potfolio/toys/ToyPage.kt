@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -48,6 +49,7 @@ import com.devbot.potfolio.platform.hideHtmlLoader
 import com.devbot.potfolio.stage.Headings
 import com.devbot.potfolio.stage.LocalHeadings
 import com.devbot.potfolio.stage.SceneStatus
+import com.devbot.potfolio.stage.Stage
 import com.devbot.potfolio.stage.rememberStage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,6 +73,7 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
     val page = remember(stage, scroll, scope, reduced) { ToyPageState(stage, scroll, scope, reduced) }
     page.density = density
     page.joining = joining
+    val lights = remember { Lights(keptNight()) }
     val quirks = remember(stage, scope, reduced, finds) { Quirks(stage, PipFace(reduced, scope), scope, finds) }
     val pointer = remember { PointerTrail() }
     val keys = remember { Landing() }
@@ -137,6 +140,7 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
         keys.land()
         println(ToyCopy.Console)
     }
+    LightSwitch(page, lights)
     LaunchedEffect(scroll, quirks) {
         var last = scroll.value
         snapshotFlow { scroll.value }.collect {
@@ -201,13 +205,16 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
                     false
                 }
                 .onKeyEvent(::scrolled)
-                .landing(keys),
+                .landing(keys)
+                .pictured(stage, lights),
         ) {
             // First for the keyboard, though drawn over the page. ReadLast makes it so for screen readers.
-            ToyNav(page, quirks, portfolio.profile.name, pip, Modifier.zIndex(1f))
-            // Always here, since it leaves by itself.
-            Box(Modifier.zIndex(3f).fillMaxSize()) { DeveloperOptions(quirks, onOpen = page::open, onClose = closePanel) }
-            Box(Modifier.zIndex(4f).fillMaxSize()) { Toast(quirks, scroll, headings) }
+            Lit(page.has3d && lights.nightIn(page.under)) {
+                ToyNav(page, quirks, lights, portfolio.profile.name, pip, Modifier.zIndex(1f))
+                // Always here, since it leaves by itself.
+                Box(Modifier.zIndex(3f).fillMaxSize()) { DeveloperOptions(quirks, onOpen = page::open, onClose = closePanel) }
+                Box(Modifier.zIndex(4f).fillMaxSize()) { Toast(quirks, scroll, headings) }
+            }
             CompositionLocalProvider(LocalReadersPlace provides place, LocalHeadings provides headings) {
                 Column(
                     Modifier
@@ -225,13 +232,61 @@ fun ToyPage(portfolio: Portfolio, finds: Finds) {
                 ) {
                     for (section in ToySection.entries.take(joining.chapters)) {
                         val draw = chapterOf(section).draw
-                        if (draw != null) draw(page, portfolio) else if (section == nextChapter) ComingChapter(page, section)
+                        // The cord hangs among the toys: without 3D nobody could pull it, and it is day.
+                        Lit(page.has3d && lights.nightIn(section)) {
+                            if (draw != null) draw(page, portfolio) else if (section == nextChapter) ComingChapter(page, section)
+                        }
                     }
                 }
             }
             Box(Modifier.zIndex(2f).fillMaxSize()) { DeveloperOverlay(quirks, pointer) }
         }
     }
+}
+
+/**
+ * Listens to the cord in the opening. What is on screen goes along at once, and the chapters after it one by one when the light has
+ * come or gone, or as soon as the visitor goes there.
+ */
+@Composable
+private fun LightSwitch(page: ToyPageState, lights: Lights) {
+    DisposableEffect(page, lights) {
+        onDispose(
+            page.stage.listen(ToySection.Top.id) { name, value ->
+                when (name) {
+                    "light" -> {
+                        lights.turn(night = value == "off", here = ToySection.Top)
+                        keepNight(lights.night)
+                    }
+                    "turning" -> {
+                        lights.turning = value == "1"
+                        if (!lights.turning) lights.shown = false
+                    }
+                    "still" -> {
+                        lights.shown = true
+                        lights.pictures = value.toIntOrNull() ?: 0
+                    }
+                }
+            },
+        )
+    }
+    LaunchedEffect(page, lights, lights.night) {
+        val from = page.scroll.value
+        while (true) {
+            val next = lights.waiting(page.under).firstOrNull() ?: break
+            snapshotFlow { !lights.turning || page.scroll.value != from }.first { it }
+            withFrameNanos { }
+            lights.tell(next)
+            withFrameNanos { }
+        }
+    }
+}
+
+/** Says so when the page draws itself for a picture that the scene asked for: only then, and in that frame, is there something on its canvas. */
+private fun Modifier.pictured(stage: Stage, lights: Lights): Modifier = drawBehind {
+    val asked = lights.pictures
+    if (asked != lights.taken) stage.set(ToySection.Top.id, "drawn", asked.toFloat())
+    lights.taken = asked
 }
 
 /** Goes where an [address] leads, on a [glide] or at once, and the keyboard with it. One that leads nowhere does nothing. */

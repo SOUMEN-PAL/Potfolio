@@ -54,11 +54,14 @@ object Toy {
     val Slate = Color(0xFF55585F)
 }
 
-/** What a chapter paints with. [soft] is its small print, and [card] what lies on the ground a shade away from it. */
+/**
+ * What a chapter paints with. [soft] is its small print, and [card] what lies on the ground a shade away from it. [lamp] is for its
+ * first key: ink by day, and with the light off the colour that glows there.
+ */
 @Immutable
-data class ToyGround(val ground: Color, val ink: Color, val soft: Color, val card: Color = ground)
+data class ToyGround(val ground: Color, val ink: Color, val soft: Color, val card: Color = ground, val lamp: Color = ink)
 
-val LocalGround = staticCompositionLocalOf { chapterOf(ToySection.Top).ground }
+val LocalGround = staticCompositionLocalOf { chapterOf(ToySection.Top).day }
 
 /** The window, and the sizes that follow from it, in dp. [fluid] is CSS's `clamp(min, vw, max)`. */
 @Immutable
@@ -89,7 +92,7 @@ data class ToyMetrics(val width: Float, val height: Float) {
 
 val LocalToyMetrics = compositionLocalOf { ToyMetrics(1440f, 900f) }
 
-/** The page's lettering: one wide face for the big words, one plain face for the rest, one mono. */
+/** The page's lettering: one wide face for the big words, one plain face for the rest, one mono. Its words are in ink by day. */
 @Immutable
 data class ToyType(
     val big: TextStyle,
@@ -101,9 +104,25 @@ data class ToyType(
     val key: TextStyle,
     val nav: TextStyle,
     val mono: TextStyle,
-)
+) {
+    /** The same with the light off: the big words shine, and the others are a little fainter. */
+    internal fun byNight() = ToyType(
+        big.copy(color = Night.Moon),
+        h2.copy(color = Night.Moon),
+        h3.copy(color = Night.Moon),
+        lead.copy(color = Night.Print),
+        body.copy(color = Night.Print),
+        small.copy(color = Night.Print),
+        key.copy(color = Night.Moon),
+        nav.copy(color = Night.Moon),
+        mono.copy(color = Night.Print),
+    )
+}
 
 val LocalToyType = staticCompositionLocalOf<ToyType> { error("ToyTheme is missing") }
+
+/** The same in the colours of the day, whatever the light is: see Lit. */
+internal val LocalDayType = staticCompositionLocalOf<ToyType> { error("ToyTheme is missing") }
 
 @Composable
 fun ToyTheme(metrics: ToyMetrics, content: @Composable () -> Unit) {
@@ -111,7 +130,7 @@ fun ToyTheme(metrics: ToyMetrics, content: @Composable () -> Unit) {
     val text = FontFamily(ToyWeights.map { variable(Res.font.special_gothic, it) })
     val mono = FontFamily(variable(Res.font.spline_sans_mono, FontWeight.Medium))
     val type = remember(display, text, mono, metrics) { toyType(display, text, mono, metrics) }
-    CompositionLocalProvider(LocalToyMetrics provides metrics, LocalToyType provides type, content = content)
+    CompositionLocalProvider(LocalToyMetrics provides metrics, LocalToyType provides type, LocalDayType provides type, content = content)
 }
 
 /** The weights the page uses, all from one variable font file. FontsReady loads the same ones. */

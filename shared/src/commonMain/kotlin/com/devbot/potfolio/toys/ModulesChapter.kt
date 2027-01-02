@@ -292,10 +292,11 @@ private fun Lead(structure: StructureFigure, sizes: ModulesSizes, modifier: Modi
 /** The two keys for the two machines. The one that is shown is ink. */
 @Composable
 private fun Halves(state: ModulesState, modifier: Modifier) {
+    val tray = lit(Toy.Ink, Night.Moon)
     Row(
         modifier
             .semantics { contentDescription = ModulesCopy.Halves }
-            .drawBehind { drawRoundRect(Toy.Ink, cornerRadius = CornerRadius(24.dp.toPx()), alpha = 0.12f) }
+            .drawBehind { drawRoundRect(tray, cornerRadius = CornerRadius(24.dp.toPx()), alpha = 0.12f) }
             .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 13.dp),
         Arrangement.spacedBy(8.dp),
     ) {
@@ -313,7 +314,7 @@ private fun HalfKey(label: String, on: Boolean, onPick: () -> Unit) {
     val hovered by source.collectIsHoveredAsState()
     val pressed = on || held
     val down = animateFloatAsState(if (pressed) 5f else if (hovered) 2f else 0f, timed(120))
-    val plastic = if (on) Plastic.Ink else Plastic.White
+    val plastic = (if (on) Plastic.Ink else Plastic.White).lit()
     Box(
         Modifier
             .defaultMinSize(128.dp, 48.dp)
@@ -346,13 +347,14 @@ private fun Lesson(state: ModulesState) {
 private fun BoxScope.Dock(state: ModulesState, sizes: ModulesSizes, onPull: () -> Unit) {
     val type = LocalToyType.current
     val sideways = sizes.m.sideways
+    val box = lit(Toy.Ink, LocalGround.current.card)
     Row(
         Modifier
             .align(if (sideways) Alignment.BottomStart else Alignment.BottomCenter)
             .offset(if (sideways) sizes.left.dp else 0.dp, (-ModulesSizes.DockFoot).dp)
             .width(sizes.dock.dp)
             .heightIn(min = ModulesSizes.DockHeight.dp)
-            .drawBehind { drawRoundRect(Toy.Ink, cornerRadius = CornerRadius(22.dp.toPx())) }
+            .drawBehind { drawRoundRect(box, cornerRadius = CornerRadius(22.dp.toPx())) }
             .padding(start = 18.dp, top = 10.dp, end = 10.dp, bottom = 14.dp),
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
@@ -422,7 +424,7 @@ private fun Game(state: ModulesState, picking: ModulesPicking, sizes: ModulesSiz
             Plastic.White,
             minHeight = 54.dp,
             sides = 0.dp,
-        ) { Arrows(Swapping, 2.4f, Toy.Ink, Modifier.graphicsLayer { rotationZ = turn.value }) }
+        ) { Arrows(Swapping, 2.4f, it.color, Modifier.graphicsLayer { rotationZ = turn.value }) }
     }
     // An open list lies over the keys. Closed, the fields aren't raised, or screen readers would come to them after the keys.
     val raised = if (picking.open != null) 1f else 0f
@@ -466,7 +468,7 @@ private fun Screen(state: ModulesState, sizes: ModulesSizes) {
         when (kind) {
             ModulesVerdict.Kind.Fail -> Toy.Persimmon
             ModulesVerdict.Kind.Pass -> Toy.Cobalt
-            else -> Toy.Ink
+            else -> lit(Toy.Ink, GlassByNight)
         },
         timed(160),
     )
@@ -567,6 +569,8 @@ private fun Screen(state: ModulesState, sizes: ModulesSizes) {
 private fun screenTitle(size: Float) =
     LocalToyType.current.h2.copy(Toy.White, size.sp, lineHeight = 1.08.em, letterSpacing = (-0.02).em)
 
+private val GlassByNight = Color(0xFF0C0B10)
+
 /** Black glass let into a card: a hard shadow under its upper edge. */
 private fun Modifier.modulesScreen(edge: Color, glass: () -> Color): Modifier = drawBehind {
     val corner = CornerRadius(22.dp.toPx())
@@ -602,8 +606,9 @@ private fun Arrows(lines: List<List<Float>>, thick: Float, color: Color, modifie
 private fun Shell(structure: StructureFigure, sizes: ModulesSizes) {
     val type = LocalToyType.current
     val inside = sizes.column - ModulesSizes.CardEdge * 2
+    val glass = lit(Toy.Ink, GlassByNight)
     Column(Modifier.width(sizes.column.dp).modulesCard(32.dp).padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 20.dp)) {
-        Column(Modifier.width(inside.dp).modulesScreen(Color.Black) { Toy.Ink }.padding(horizontal = 22.dp, vertical = 18.dp)) {
+        Column(Modifier.width(inside.dp).modulesScreen(Color.Black) { glass }.padding(horizontal = 22.dp, vertical = 18.dp)) {
             ToyText(structure.serverShell.first, screenTitle(34f), heading = true, room = inside - 44f)
             val words = type.body.copy(Toy.White, 16.sp, lineHeight = 1.4.em)
             ToyText(ModulesCopy.shell(structure), words, Modifier.padding(top = 7.dp), balance = true, room = inside - 44f)
@@ -621,7 +626,7 @@ private fun Shell(structure: StructureFigure, sizes: ModulesSizes) {
                 ) {
                     ToyText(client, type.body.copy(fontWeight = FontWeight.Bold), room = wide - 44f)
                     // Smaller letters on a line as tall as the one above.
-                    val route = type.mono.copy(Toy.Ink, type.body.fontSize * 0.88f, lineHeight = (1.5f / 0.88f).em)
+                    val route = type.mono.copy(LocalGround.current.ink, type.body.fontSize * 0.88f, lineHeight = (1.5f / 0.88f).em)
                     ToyText(path, route, room = wide - 44f)
                 }
             }
@@ -643,7 +648,7 @@ private fun Rules(stage: Stage, rules: ModulesRules, spaced: Boolean = true) {
             val title = type.h2.copy(LocalGround.current.ink, sizes.title.sp, lineHeight = 1.08.em, letterSpacing = (-0.02).em)
             ToyText(rules.title, title, heading = true, balance = true, room = sizes.room)
             Spacer(Modifier.panelBehind(stage, RuleScene, "edge", Color.Black, sizes.corner.dp))
-            Spacer(Modifier.panelBehind(stage, RuleScene, "card", Toy.Ink, sizes.corner.dp))
+            Spacer(Modifier.panelBehind(stage, RuleScene, "card", lit(Toy.Ink, LocalGround.current.card), sizes.corner.dp))
             Column {
                 ToyText(rules.big, display.copy(Toy.White, sizes.big.sp), balance = true, room = sizes.bigWidth)
                 rules.under?.let {
@@ -661,15 +666,15 @@ private fun Rules(stage: Stage, rules: ModulesRules, spaced: Boolean = true) {
             }
             rules.small.forEachIndexed { i, rule ->
                 val pink = i == 1
+                val card = (if (pink) Plastic(ModulesPink, Toy.Ink, PinkSide) else Plastic(Toy.Cobalt, Toy.White, CobaltSide)).card()
                 val words = type.lead.copy(
-                    color = if (pink) Toy.Ink else Toy.White,
+                    color = card.on,
                     fontSize = sizes.words.sp,
                     lineHeight = 1.2.em,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.012).em,
                 )
-                val (cap, side) = if (pink) ModulesPink to PinkSide else Toy.Cobalt to CobaltSide
-                Box(Modifier.thick(cap, side, sizes.corner.dp).padding(sizes.edge.dp)) {
+                Box(Modifier.thick(card.cap, card.side, sizes.corner.dp).padding(sizes.edge.dp)) {
                     ToyText(rule, words, balance = true, room = sizes.smallWidth)
                 }
             }

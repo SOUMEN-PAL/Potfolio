@@ -182,7 +182,7 @@ internal fun ModulesField(
                         .focusRequester(focus)
                         .press(source, { picking.toggle(end) }, role = Role.Button)
                         .focusRing(source, corner = 14.dp)
-                        .modulesPart(Color.White, 14.dp, light = Toy.Ink.copy(alpha = 0.14f), top = 2.dp)
+                        .modulesPart(lit(Color.White, Night.Key), 14.dp, light = Toy.Ink.copy(alpha = lit(0.14f, 0.4f)), top = 2.dp)
                         .height(50.dp)
                         .padding(start = 14.dp, end = 13.dp),
                     Arrangement.spacedBy(8.dp),
@@ -247,6 +247,7 @@ internal class ModulesListRoom(private val top: Float, private val height: Float
 /** An arrow head at the field's end, which points at its list. */
 @Composable
 private fun Chevron(up: Boolean) {
+    val ink = lit(Toy.Ink, Night.Moon)
     Spacer(
         Modifier.size(12.dp, 8.dp).drawBehind {
             val way = if (up) floatArrayOf(6.5f, 2f) else floatArrayOf(1.5f, 6f)
@@ -255,7 +256,7 @@ private fun Chevron(up: Boolean) {
                 lineTo(6.dp.toPx(), way[1].dp.toPx())
                 lineTo(10.5.dp.toPx(), way[0].dp.toPx())
             }
-            drawPath(path, Toy.Ink, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, ink, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         },
     )
 }
@@ -324,7 +325,7 @@ private fun ModulesOptions(
         Spacer(Modifier.matchParentSize().graphicsLayer().dropShadow(shape, soft))
         Column(
             Modifier
-                .moulded(Plastic(Toy.White, Toy.Ink, Toy.Putty), round) { 0f }
+                .moulded(Plastic.White.lit(), round) { 0f }
                 .clip(shape)
                 .semantics {
                     contentDescription = label
@@ -344,7 +345,7 @@ private fun ModulesOptions(
                     Alignment.CenterVertically,
                 ) {
                     ModulesChip(layer.level, cap, on)
-                    BasicText(layer.name, style = type.key.copy(color = Toy.Slate, fontSize = 15.sp), softWrap = false)
+                    BasicText(layer.name, style = type.key.copy(color = lit(Toy.Slate, Night.Faint), fontSize = 15.sp), softWrap = false)
                 }
                 for (name in layer.modules) {
                     val on = name == chosen
@@ -364,16 +365,19 @@ private fun ModulesOption(name: String, on: Boolean, reached: Boolean, modifier:
     // A finger that only scrolls the list leaves the focus where it came down: that is no place to show.
     val tabbed = source.collectIsFocusedAsState().value && LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val focused = reached || tabbed
+    val chosen = lit(Toy.Ink, LocalGround.current.lamp)
+    val mark = lit(Toy.Butter, Toy.Ink)
+    val near = lit(Toy.Pale, Night.KeyOnSheet)
     Box(
         modifier
             .fillMaxWidth()
             .height(44.dp)
             .pointerHoverIcon(PointerIcon.Hand)
             .drawBehind {
-                val cap = if (on) Toy.Ink else if (hovered || focused) Toy.Pale else return@drawBehind
+                val cap = if (on) chosen else if (hovered || focused) near else return@drawBehind
                 drawRoundRect(cap, cornerRadius = CornerRadius(12.dp.toPx()))
                 // The keyboard's place shows on the chosen one too.
-                if (on && focused) drawCircle(Toy.Butter, 4.dp.toPx(), Offset(size.width - 16.dp.toPx(), size.height / 2))
+                if (on && focused) drawCircle(mark, 4.dp.toPx(), Offset(size.width - 16.dp.toPx(), size.height / 2))
             }
             .picked(on)
             .swipeIsNoTap()
@@ -381,7 +385,7 @@ private fun ModulesOption(name: String, on: Boolean, reached: Boolean, modifier:
             .padding(horizontal = 12.dp),
         Alignment.CenterStart,
     ) {
-        val style = LocalToyType.current.key.copy(color = if (on) Toy.White else Toy.Ink, fontWeight = FontWeight.SemiBold)
+        val style = LocalToyType.current.key.copy(color = if (on) lit(Toy.White, Toy.Ink) else lit(Toy.Ink, Night.Moon), fontWeight = FontWeight.SemiBold)
         BasicText(name, Modifier.raised(), style, softWrap = false)
     }
 }

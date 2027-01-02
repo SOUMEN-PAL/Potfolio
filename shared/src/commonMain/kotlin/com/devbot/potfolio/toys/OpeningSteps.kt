@@ -245,7 +245,7 @@ internal fun BoxScope.LayerIndex(page: ToyPageState, steps: List<StackStep>, pla
         steps.forEachIndexed { i, step ->
             val source = remember { MutableInteractionSource() }
             val on = i == now
-            val color = LayerColors[i % LayerColors.size]
+            val color = LayerColors[i % LayerColors.size].let { if (it == Toy.Ink) lit(it, Night.KeyOnSheet) else it }
             Box(
                 Modifier
                     .focusRing(source, corner = 8.dp)

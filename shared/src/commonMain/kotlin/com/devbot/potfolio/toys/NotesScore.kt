@@ -321,12 +321,13 @@ private fun Geeks(profile: CodingProfile, sizes: NotesScoreSizes) {
     val type = LocalToyType.current
     val ground = LocalGround.current
     val (all, first, second) = profile.stats
+    val sheet = sheetOf(Toy.Butter, ground.ink, ground.soft)
     val words = type.body.copy(fontSize = sizes.words.sp, lineHeight = 1.3.em)
-    CompositionLocalProvider(LocalGround provides ground.copy(ground = Toy.Butter)) {
+    CompositionLocalProvider(LocalGround provides sheet) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Toy.Butter, RoundedCornerShape(sizes.corner.dp))
+                .background(sheet.ground, RoundedCornerShape(sizes.corner.dp))
                 .outlined(corner = sizes.corner.dp)
                 .padding(sizes.edge.dp),
             Arrangement.SpaceBetween,

@@ -143,8 +143,9 @@ private fun ListRow(
             onDispose { onHover(false) }
         }
     }
+    val raised = lit(Toy.White, Night.Key)
     val cap = animateColorAsState(
-        if (row.picked) Toy.Ink else if (hovered || row.over) Toy.White else Toy.White.copy(alpha = 0f),
+        if (row.picked) lit(Toy.Ink, Night.KeyOnSheet) else if (hovered || row.over) raised else raised.copy(alpha = 0f),
         timed(150),
     )
     val out = animateFloatAsState(if (row.picked && sizes.beside) ModulesSizes.RowOut else 0f, timed(400, ModulesSpring))
@@ -172,7 +173,7 @@ private const val BadgeGap = 14f
 @Composable
 private fun LayerRow(layer: ModulesLayer, on: Boolean, sizes: ModulesSizes) {
     val type = LocalToyType.current
-    val ink = if (on) Toy.White else Toy.Ink
+    val ink = if (on) Toy.White else lit(Toy.Ink, Night.Moon)
     val (cap, print) = modulesPaint(layer.n)
     val badge = 54f
     val room = sizes.row - 24f - badge - BadgeGap
@@ -269,7 +270,7 @@ internal fun ModulesChip(name: String, cap: Color, on: Color) {
 private fun FeatureRow(feature: ModulesFeature, on: Boolean, sizes: ModulesSizes) {
     val type = LocalToyType.current
     val measurer = rememberTextMeasurer()
-    val ink = if (on) Toy.White else Toy.Ink
+    val ink = if (on) Toy.White else lit(Toy.Ink, Night.Moon)
     val name = rowName(type, ink)
     val body = type.body.copy(ink, 16.sp, lineHeight = 1.3.em)
     val tag = type.body.copy(ink, 15.sp, if (feature.built) FontWeight.Bold else FontWeight.SemiBold, lineHeight = 1.3.em)
@@ -329,11 +330,12 @@ private fun Foundations(structure: StructureFigure, sizes: ModulesSizes) {
     val type = LocalToyType.current
     val slabs: @Composable (Modifier) -> Unit = { modifier ->
         structure.serverFoundations.forEachIndexed { i, (name, note) ->
-            val ink = if (i == 0) Toy.Ink else Toy.White
+            val made = (if (i == 0) Plastic(ModulesPink, Toy.Ink) else Plastic(Toy.Ink, Toy.White)).card()
+            val ink = made.on
             val slab = if (i == 0) {
-                Modifier.modulesPart(ModulesPink, 12.dp, Light.copy(alpha = 0.4f), 2.dp, Color.Black.copy(alpha = 0.12f), 5.dp)
+                Modifier.modulesPart(made.cap, 12.dp, Light.copy(alpha = lit(0.4f, 0.12f)), 2.dp, Color.Black.copy(alpha = 0.12f), 5.dp)
             } else {
-                Modifier.modulesPart(Toy.Ink, 12.dp, Color.White.copy(alpha = 0.16f), 2.dp)
+                Modifier.modulesPart(made.cap, 12.dp, Color.White.copy(alpha = 0.16f), 2.dp)
             }
             Row(
                 modifier
@@ -382,11 +384,13 @@ private fun Modifier.badge(cap: Color) = modulesPart(cap, 13.dp, Light, 2.dp, Co
 @Composable
 internal fun Modifier.modulesCard(round: Dp): Modifier {
     val card = LocalGround.current.card
+    val side = lit(CardSide, Night.KeySide)
+    val edge = lit(Color.White, mix(card, Color.White, 0.14f))
     return drawBehind {
         val corner = CornerRadius(round.toPx())
         val light = 1.dp.toPx()
-        drawRoundRect(CardSide, Offset(0f, 7.dp.toPx()), size, corner)
-        drawRoundRect(Color.White, cornerRadius = corner)
+        drawRoundRect(side, Offset(0f, 7.dp.toPx()), size, corner)
+        drawRoundRect(edge, cornerRadius = corner)
         drawRoundRect(card, Offset(0f, light), Size(size.width, size.height - light), corner)
     }
 }

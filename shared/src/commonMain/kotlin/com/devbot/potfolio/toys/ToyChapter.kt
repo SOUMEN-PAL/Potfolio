@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,15 +37,15 @@ import com.devbot.potfolio.content.ToySection
 import com.devbot.potfolio.stage.SceneStatus
 import com.devbot.potfolio.stage.Stage
 import com.devbot.potfolio.stage.chapterGround
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /** CSS's `ease`, which every colour and fade on the page changes with. */
 internal val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -74,6 +75,9 @@ class ToyPageState(
 
     /** The page was there before the opening's phone. What belongs to that then comes softly, for the visitor sees it come. */
     internal var openedFirst = false
+
+    /** Pulls the cord of the light, as long as it hangs in the window. */
+    internal var pullCord: (() -> Unit)? = null
 
     /** How the chapters come onto the page. They are all there, unless the page says otherwise. */
     internal var joining = Joining(atTop = false).apply { finish() }
@@ -285,7 +289,9 @@ fun ToyChapter(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val ground = chapterOf(section).ground
+    val night = LocalNight.current
+    val ground = chapterOf(section).ground(night)
+    SideEffect { page.stage.night(section.id, night) }
     val corner = if (section == ToySection.Top) 0.dp else LocalToyMetrics.current.lap
     Box(
         Modifier

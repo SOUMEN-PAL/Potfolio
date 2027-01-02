@@ -87,13 +87,14 @@ internal fun PullSlider(value: () -> Float, onChange: (Float) -> Unit, modifier:
     val m = LocalToyMetrics.current
     val shape = remember(m) { PullShape.of(m) }
     val type = LocalToyType.current
+    val sheet = lit(Toy.Ink, LocalGround.current.card)
     val box = modifier
         .width(shape.width.dp)
         .outlined()
         .drawBehind {
             val corner = CornerRadius(shape.corner.dp.toPx())
             drawRoundRect(Color.Black, Offset(0f, shape.depth.dp.toPx()), size, corner)
-            drawRoundRect(Toy.Ink, cornerRadius = corner)
+            drawRoundRect(sheet, cornerRadius = corner)
         }
         // The scene behind must not take a press on the box for its own.
         .pointerHoverIcon(PointerIcon.Default)
@@ -121,6 +122,9 @@ internal fun PullSlider(value: () -> Float, onChange: (Float) -> Unit, modifier:
 @Composable
 private fun Track(shape: PullShape, value: () -> Float, onChange: (Float) -> Unit, modifier: Modifier) {
     val change by rememberUpdatedState(onChange)
+    val lamp = LocalGround.current.lamp
+    val night = LocalNight.current
+    val grip = remember(night, lamp) { if (night) Plastic(lamp, mix(lamp, Color.Black, 0.55f), mix(lamp, Color.Black, 0.38f)) else Plastic(Color.White, Toy.Putty, Toy.Putty) }
     val source = remember { MutableInteractionSource() }
     val focus = remember { FocusRequester() }
     Box(
@@ -154,7 +158,7 @@ private fun Track(shape: PullShape, value: () -> Float, onChange: (Float) -> Uni
             }
             .drawBehind {
                 drawGroove()
-                drawGrip(shape, gripCentre(value(), size.width, shape.gripWidth.dp.toPx()))
+                drawGrip(shape, grip, gripCentre(value(), size.width, shape.gripWidth.dp.toPx()))
             },
     )
 }
@@ -204,17 +208,17 @@ private fun DrawScope.drawGroove() {
     drawPath(Path.combine(PathOperation.Difference, groove, lit), Color.Black, alpha = 0.35f)
 }
 
-private fun DrawScope.drawGrip(shape: PullShape, centre: Float) {
+private fun DrawScope.drawGrip(shape: PullShape, grip: Plastic, centre: Float) {
     val width = shape.gripWidth.dp.toPx()
     val height = shape.gripHeight.dp.toPx()
     val left = centre - width / 2
     // 1 dp above the middle, as far as the draft's side pulls it up.
     val top = (if (shape.gripHeight == 36f) 1f else 4f).dp.toPx()
     val corner = CornerRadius(12.dp.toPx())
-    drawRoundRect(Toy.Putty, Offset(left, top + shape.gripDepth.dp.toPx()), Size(width, height), corner)
-    drawRoundRect(Color.White, Offset(left, top), Size(width, height), corner)
+    drawRoundRect(grip.side, Offset(left, top + shape.gripDepth.dp.toPx()), Size(width, height), corner)
+    drawRoundRect(grip.cap, Offset(left, top), Size(width, height), corner)
     val line = Size(4.dp.toPx(), 14.dp.toPx())
-    drawRect(Toy.Putty, Offset(centre - line.width / 2, top + (height - line.height) / 2), line)
+    drawRect(grip.on, Offset(centre - line.width / 2, top + (height - line.height) / 2), line)
 }
 
 /** Where the middle of the [grip] is for [value], on a track [width] wide: the grip never leaves the track. */

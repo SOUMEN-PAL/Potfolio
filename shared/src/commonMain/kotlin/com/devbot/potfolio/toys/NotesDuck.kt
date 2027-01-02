@@ -133,7 +133,8 @@ internal fun NotesPractice(page: ToyPageState, portfolio: Portfolio) {
 
     if (!flat) ReadLast(FieldTag, last = DuckTag)
     val around = LocalGround.current.ground
-    CompositionLocalProvider(LocalGround provides LocalGround.current.copy(ground = Toy.Cobalt, ink = Toy.White, soft = Toy.White)) {
+    val field = sheetOf(Toy.Cobalt, Toy.White)
+    CompositionLocalProvider(LocalGround provides field) {
         Layout(
             content = {
                 val over = Modifier.zIndex(1f)
@@ -141,8 +142,8 @@ internal fun NotesPractice(page: ToyPageState, portfolio: Portfolio) {
                 Spacer(
                     Modifier
                         .layoutId(NotesDuckPart.Field)
-                        .background(Toy.Cobalt, RoundedCornerShape(m.lap))
-                        .panelBehind(stage, Scene, "field", Toy.Cobalt, m.lap)
+                        .background(field.ground, RoundedCornerShape(m.lap))
+                        .panelBehind(stage, Scene, "field", field.ground, m.lap)
                         .outlined(corner = m.lap),
                 )
                 if (!flat && !sizes.stacked) {
@@ -295,6 +296,7 @@ private val BalloonEase = CubicBezierEasing(0.3f, 1.45f, 0.45f, 1f)
 @Composable
 private fun BalloonShape(balloon: NotesBalloon, asking: Int, sizes: NotesDuckSizes, modifier: Modifier) {
     val spec = timed<Rect>(500, BalloonEase)
+    val white = lit(Toy.White, Night.on(Toy.Cobalt))
     var last by remember { mutableIntStateOf(asking) }
     LaunchedEffect(balloon, asking) {
         val next = asking != last
@@ -308,10 +310,10 @@ private fun BalloonShape(balloon: NotesBalloon, asking: Int, sizes: NotesDuckSiz
                 // Until the effect above has started, it is still round the one before.
                 val at = balloon.moving?.value ?: balloon.places?.get(last) ?: return@onDrawBehind
                 val box = Rect(at.topLeft * density, at.size * density)
-                drawRoundRect(Toy.White, box.topLeft, box.size, CornerRadius(sizes.round.dp.toPx()))
+                drawRoundRect(white, box.topLeft, box.size, CornerRadius(sizes.round.dp.toPx()))
                 val into = 3.dp.toPx()
                 val foot = if (sizes.stacked) Offset(box.left + box.width * 0.62f, box.top + into) else Offset(box.right - into, box.center.y)
-                translate(foot.x, foot.y) { drawPath(tail, Toy.White) }
+                translate(foot.x, foot.y) { drawPath(tail, white) }
             }
         },
     )

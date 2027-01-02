@@ -39,43 +39,67 @@ export const spring = (x = 0, k = 170, c = 16) => ({
   },
 });
 
-let renderer, studioShot, wake;
-export const kit = { env: null, renderer: null };
+let renderer, studioShot, nightShot, wake;
+export const kit = { env: null, dusk: null, renderer: null };
 
 /** `draw` asks for a new frame. */
 export function initKit(r, draw) { renderer = kit.renderer = r; wake = draw; relight(); }
 /** Gives back everything the scenes shared. The next initKit starts afresh. */
 export function freeKit() {
   for (const m of mats.values()) m.dispose(); mats.clear(); for (const t of texes.values()) t.then((x) => x.dispose()); texes.clear(); lost.forEach((l) => clearTimeout(l.timer)); lost.clear();
-  feel?.dispose(); feel = null; studioShot?.dispose(); sets.clear(); renderer = studioShot = kit.renderer = kit.env = null;
+  feel?.dispose(); feel = null; studioShot?.dispose(); nightShot?.dispose(); sets.clear(); renderer = studioShot = nightShot = kit.renderer = kit.env = kit.dusk = null;
 }
-const sets = new Set(); // every scene that is lit by the studio
+const sets = new Map(); // every scene that is lit by the studio, and its lamps
 /** Takes the reflections (again, after a lost graphics context) and hands them to everything that shows them. */
 export function relight() {
   if (!renderer) return; // the graphics came back before initKit had its turn
-  kit.env = photograph(renderer); if (mats.has('sheen')) mats.get('sheen').envMap = kit.env;
-  for (const s of sets) { s.environment = kit.env; s.traverse((o) => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true; }); }
+  studioShot = photograph(renderer); kit.env = studioShot.texture; if (mats.has('sheen')) mats.get('sheen').envMap = kit.env; if (nightShot) { nightShot = photograph(renderer, true); kit.dusk = nightShot.texture; }
+  for (const [s, lamps] of sets) { s.environment = lamps.night ? kit.dusk : kit.env; s.traverse((o) => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true; }); }
 }
 /** For a scene that is gone. */
 export const unlight = (scene) => sets.delete(scene);
-function photograph(r) {
-  // A photo studio to reflect: grey room, dark floor, three softboxes.
+/**
+ * Turns the light in a scene off or on. Nothing is built for it and no shader is made again: the same lamps burn lower and cooler, the
+ * room that everything reflects is another one, and what lies on the floor as shade is black.
+ */
+export function dim(scene, on) {
+  const l = sets.get(scene); if (!l || l.night === on || !renderer) return; l.night = on;
+  if (on && !kit.dusk) { nightShot = photograph(renderer, true); kit.dusk = nightShot.texture; }
+  const { key, sky, day } = l; scene.environment = on ? kit.dusk : kit.env; scene.environmentIntensity = day.env * (on ? 1.8 : 1);
+  key.intensity = day.key * (on ? 0.42 : 1); key.color.set(on ? '#FFE3C2' : '#FFF6EA'); sky.intensity = day.fill * (on ? 0.44 : 1); sky.color.set(on ? '#B9C6E6' : '#FFF6EC'); sky.groundColor.set(on ? '#4A3A44' : '#FFD2C2');
+  shades(scene, on);
+}
+/** The lamps of a scene that the studio lights, and its floor. */
+export const lampsOf = (scene) => sets.get(scene);
+/** By night: takes `share` of the light away again, for what the visitor's own light shows to stand out. */
+export function lower(scene, share) { const l = sets.get(scene); if (!l?.night) return; l.key.intensity = l.day.key * 0.42 * (1 - share); l.sky.intensity = l.day.fill * 0.44 * (1 - share); scene.environmentIntensity = l.day.env * 1.8 * (1 - share); }
+/** What lies on the floor or a wall as shade is of the ground's own colour by day, and black by night. The engine asks once more when the scene is built. */
+export function shades(scene, on) {
+  scene.traverse(({ material: m }) => {
+    if (!m?.isShadowMaterial && !m?.userData?.shade) return; const day = (m.userData.day ??= { color: m.color.clone(), opacity: m.opacity });
+    if (on) m.color.set('#000000'); else m.color.copy(day.color);
+    if (m.isShadowMaterial) m.opacity = on ? Math.min(0.75, day.opacity * 1.5) : day.opacity;
+  });
+}
+function photograph(r, night = false) {
+  // A photo studio to reflect: grey room, dark floor, three softboxes. By night the room is dark, and only the edges of its softboxes glow.
   const s = new THREE.Scene();
   const flat = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide });
   const room = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
     vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec3 p;void main(){float t=smoothstep(-.7,.9,p.y);gl_FragColor=vec4(mix(vec3(.34,.33,.34),vec3(.92,.94,.98),t),1.);}',
+    fragmentShader: `varying vec3 p;void main(){float t=smoothstep(-.7,.9,p.y);gl_FragColor=vec4(mix(${night ? 'vec3(.035,.032,.036),vec3(.10,.11,.135)' : 'vec3(.34,.33,.34),vec3(.92,.94,.98)'},t),1.);}`,
   }));
   s.add(room);
   const light = (w, h, x, y, z, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat('#fff', k)); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  light(9, 6, 1, 13, 4, 7);
-  light(3, 11, -12, 4, 5, 5);
-  light(2.4, 9, 12, 3, 2, 3.4);
-  light(8, 2, 0, 4, -13, 2.6);
-  const pm = new THREE.PMREMGenerator(r);
-  studioShot = pm.fromScene(s, 0.02); s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-  pm.dispose(); return studioShot.texture;
+  if (night) { light(7, 3, -3, 13, 2, 2.6); light(2, 11, -12, 4, 3, 3); light(1.6, 9, 12, 3, -2, 3.2); light(9, 1.6, 0, 5, -13, 4); } else {
+    light(9, 6, 1, 13, 4, 7);
+    light(3, 11, -12, 4, 5, 5);
+    light(2.4, 9, 12, 3, 2, 3.4);
+    light(8, 2, 0, 4, -13, 2.6);
+  }
+  const pm = new THREE.PMREMGenerator(r), shot = pm.fromScene(s, 0.02); s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  pm.dispose(); return shot;
 }
 
 /* ---------- materials (cached: ask for the same one twice and it is shared) ---------- */
@@ -223,7 +247,7 @@ export function blob(w = 1, d = 1, opacity = 0.35, color = '#000000') {
   const t = cached('blobtex', () => canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
   const m = mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, alphaMap: t, map: null, transparent: true, opacity, depthWrite: false, toneMapped: false }), { cast: false, receive: false, rot: [-Math.PI / 2, 0, 0] });
   // alphaMap reads green, and the texture is white with alpha: use it as the map instead.
-  m.material.alphaMap = null; m.material.map = t; m.renderOrder = -1; return m;
+  m.material.alphaMap = null; m.material.map = t; m.material.userData.shade = true; m.renderOrder = -1; return m;
 }
 
 /* ---------- the phone ---------- */
@@ -325,12 +349,13 @@ export function buddy({ r = 0.3, color = C.persimmon, ink = C.ink, feet = true }
  * floor: y of an invisible ground that only shows shadows, tinted with `shade` (use a darker tone of the section's colour).
  */
 export function studio(stage, { area = 8, floor = null, shade = '#000000', opacity = 0.3, key = 3.0, env = 0.6, fill = 0.6, blur = 13, from = [-4, 8, 6] } = {}) {
-  const { scene } = stage; sets.add(scene); scene.environment = kit.env; scene.environmentIntensity = env;
+  const { scene } = stage; scene.environment = kit.env; scene.environmentIntensity = env;
   const l = new THREE.DirectionalLight('#FFF6EA', key); l.position.set(...from).normalize().multiplyScalar(area * 1.6);
   l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.radius = blur; l.shadow.blurSamples = 22; l.shadow.normalBias = 0.03; l.shadow.bias = -0.0005;
   const c = l.shadow.camera; c.left = c.bottom = -area / 2; c.right = c.top = area / 2; c.near = 0.1; c.far = area * 3.4;
-  scene.add(l, l.target, new THREE.HemisphereLight('#FFF6EC', '#FFD2C2', fill)); let ground = null;
+  const sky = new THREE.HemisphereLight('#FFF6EC', '#FFD2C2', fill); scene.add(l, l.target, sky); let ground = null;
   if (floor !== null) { ground = mesh(new THREE.PlaneGeometry(area * 4, area * 4), new THREE.ShadowMaterial({ color: shade, opacity, transparent: true }), { cast: false, rot: [-Math.PI / 2, 0, 0], at: [0, floor, 0] }); ground.renderOrder = -2; scene.add(ground); }
+  sets.set(scene, { key: l, sky, ground, night: false, day: { key, env, fill } }); if (stage.night) dim(scene, true);
   return { key: l, floor: ground };
 }
 

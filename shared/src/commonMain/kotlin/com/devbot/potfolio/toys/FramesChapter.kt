@@ -342,7 +342,7 @@ private val TimelyLane = Plastic(Toy.Sky, Toy.Ink, Color(0xFF7C98B5))
 /** What the tray and the graph lie in: a shade lighter than the floor, or as dark as it where they are on a card. */
 @Composable
 private fun wellOf(sizes: FramesSizes): Color =
-    if (sizes.flat || (sizes.wide && !sizes.card)) Color(0xFF2B2E36) else LocalGround.current.ground
+    if (sizes.flat || (sizes.wide && !sizes.card)) lit(Color(0xFF2B2E36), Color(0xFF26282D)) else LocalGround.current.ground
 
 /**
  * Which version is on the belt, three keys to play with it, and the whole run to scrub through. [onFloor] is for what happens on
@@ -652,6 +652,7 @@ private fun Numbers(portfolio: Portfolio, sizes: FramesSizes) {
     val stats = portfolio.perf.stats
     val measurer = rememberTextMeasurer()
     val screen = LocalDensity.current
+    val late = LateLane.card()
     val label = type.key.copy(
         color = Toy.Ink,
         fontSize = sizes.label.sp,
@@ -660,13 +661,13 @@ private fun Numbers(portfolio: Portfolio, sizes: FramesSizes) {
         fontWeight = FontWeight.SemiBold,
     )
     val quote = type.lead.copy(
-        color = Toy.Ink,
+        color = late.on,
         fontSize = sizes.quote.sp,
         lineHeight = 1.06.em,
         letterSpacing = (-0.025).em,
         fontWeight = FontWeight.SemiBold,
     )
-    val source = type.key.copy(color = Toy.Ink, fontWeight = FontWeight.SemiBold)
+    val source = type.key.copy(color = late.on, fontWeight = FontWeight.SemiBold)
     val claim = type.lead.copy(
         color = ground.ink,
         fontSize = sizes.claim.sp,
@@ -691,21 +692,22 @@ private fun Numbers(portfolio: Portfolio, sizes: FramesSizes) {
             claim = tall(FramesCopy.Claim, claim, claimRoom),
         )
     }
-    val figure = type.h2.copy(color = Toy.Ink)
     Layout(
         content = {
             stats.forEachIndexed { i, stat ->
-                Card(StatCaps[i], sizes, Modifier.clearAndSetSemantics { text = AnnotatedString(FramesCopy.stat(stat)) }) {
+                val on = StatCaps[i].card().on
+                val figure = type.h2.copy(color = on)
+                Card(StatCaps[i].card(), sizes, Modifier.clearAndSetSemantics { text = AnnotatedString(FramesCopy.stat(stat)) }) {
                     when (i) {
                         0 -> Zero(stat.first, figure, sizes)
                         1 -> Smaller(stat.first, figure, sizes)
                         else -> Difference(stat.first, figure, sizes)
                     }
                     val words = Modifier.align(Alignment.BottomStart).padding(sizes.statEdge.dp)
-                    ToyText(FramesCopy.set(stat.second), label, words, balance = true, maxCh = LabelCh, room = rooms[i])
+                    ToyText(FramesCopy.set(stat.second), label.copy(color = on), words, balance = true, maxCh = LabelCh, room = rooms[i])
                 }
             }
-            Card(LateLane, sizes) {
+            Card(late, sizes) {
                 val edge = Modifier.padding(sizes.quoteEdge.dp)
                 ToyText(said.first, quote, edge, balance = true, room = quoteRoom)
                 ToyText(said.second, source, edge.align(Alignment.BottomStart), balance = true, room = quoteRoom)
@@ -776,6 +778,8 @@ private fun DrawScope.figure(set: TextLayoutResult, x: Float, top: Float, tall: 
 @Composable
 private fun Zero(number: String, style: TextStyle, sizes: FramesSizes) {
     val measurer = rememberTextMeasurer()
+    val tileCap = lit(Toy.White, Toy.Sky)
+    val tileSide = lit(StatCaps[0].side, Color(0xFF0C151D))
     val set = remember(measurer, number, style, sizes) {
         measurer.measure(number, style.copy(fontSize = sizes.zero.sp, letterSpacing = 0.em), softWrap = false)
     }
@@ -790,8 +794,8 @@ private fun Zero(number: String, style: TextStyle, sizes: FramesSizes) {
             repeat(120) { i ->
                 val at = Offset(edge + i % sizes.across * step, top + i / sizes.across * step)
                 val corner = CornerRadius(tile * 0.28f)
-                drawRoundRect(StatCaps[0].side, at + Offset(0f, 2.dp.toPx()), Size(tile, tile), corner)
-                drawRoundRect(Toy.White, at, Size(tile, tile), corner)
+                drawRoundRect(tileSide, at + Offset(0f, 2.dp.toPx()), Size(tile, tile), corner)
+                drawRoundRect(tileCap, at, Size(tile, tile), corner)
             }
         },
     )
@@ -806,6 +810,8 @@ private fun Smaller(number: String, style: TextStyle, sizes: FramesSizes) {
     val sets = remember(measurer, number, figures) {
         listOf(from, to, "n n", "n").map { measurer.measure(it, figures, softWrap = false) }
     }
+    val old = Plastic(Color(0xFFC4C7C9), Toy.Ink, Color(0xFF9B9FA2)).let { if (LocalNight.current) Plastic.Pale.lit() else it }
+    val new = if (LocalNight.current) Plastic(Color(0xFFECE9E2), Toy.Ink, Color(0xFF8E8B84)) else Plastic(Toy.Ink, Toy.White, Color.Black)
     val share = remember(number) { to.substringBefore(' ').toFloat() / from.toFloat() }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
@@ -816,13 +822,13 @@ private fun Smaller(number: String, style: TextStyle, sizes: FramesSizes) {
             figure(sets[0], edge, edge, row)
             val arrow = edge + sets[0].getLineRight(0) + space + 0.08f * em
             val foot = edge - (sets[0].size.height - row) / 2 + sets[0].firstBaseline
-            drawPath(arrow(Offset(arrow, foot - ArrowTall * em), ArrowTall * em / 60f), Toy.Ink)
+            drawPath(arrow(Offset(arrow, foot - ArrowTall * em), ArrowTall * em / 60f), style.color)
             figure(sets[1], arrow + ArrowTall * em * 70f / 60f + 0.1f * em + space, edge, row)
             val brick = sizes.brick.dp.toPx()
             val room = size.width - edge * 2
             val corner = CornerRadius(12.dp.toPx())
             val first = edge + row + 18.dp.toPx()
-            val sticks = listOf(Triple(1f, Color(0xFFC4C7C9), Color(0xFF9B9FA2)), Triple(share, Toy.Ink, Color.Black))
+            val sticks = listOf(Triple(1f, old.cap, old.side), Triple(share, new.cap, new.side))
             sticks.forEachIndexed { i, (part, cap, side) ->
                 val at = Offset(edge, first + i * (brick + 10.dp.toPx()))
                 drawRoundRect(side, at + Offset(0f, 5.dp.toPx()), Size(room * part, brick), corner)
@@ -849,6 +855,8 @@ private fun Difference(number: String, style: TextStyle, sizes: FramesSizes) {
     val measurer = rememberTextMeasurer()
     val figures = style.copy(fontSize = sizes.stat.sp, letterSpacing = FigureTracking.em)
     val set = remember(measurer, number, figures) { measurer.measure(number, figures, softWrap = false) }
+    val one = lit(Toy.Ink, Toy.Butter)
+    val others = lit(Color(0xFFE2A100), Color(0xFF5E4814))
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val edge = sizes.statEdge.dp.toPx()
@@ -858,8 +866,8 @@ private fun Difference(number: String, style: TextStyle, sizes: FramesSizes) {
             val corner = Offset(size.width - edge - side, edge)
             repeat(100) { i ->
                 val at = corner + Offset(i % 10 * 10f + 1f, i / 10 * 10f + 1f) * unit
-                drawRect(if (i == 27) Toy.Ink else Color(0xFFE2A100), at, Size(8f, 8f) * unit)
-                if (i == 64) drawRect(Toy.Ink, at, Size(2.4f, 8f) * unit)
+                drawRect(if (i == 27) one else others, at, Size(8f, 8f) * unit)
+                if (i == 64) drawRect(one, at, Size(2.4f, 8f) * unit)
             }
         },
     )

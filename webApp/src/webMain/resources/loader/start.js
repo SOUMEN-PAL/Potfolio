@@ -6,7 +6,8 @@
  * This screen has an element of its own, which goes when Pip has left, however long the app's next frame takes.
  */
 (() => {
-    const COBALT = '#2347F5', PERSIMMON = '#FF5A36';    // the room, and Pip, who is the colour of the page's first chapter
+    // The room, and what fills the window in the end: Pip, who is the colour of the page's first chapter, or with the light off the dark.
+    const [ROOM, GROUND] = document.documentElement.classList.contains('night') ? ['#131722', '#111011'] : ['#2347F5', '#FF5A36'];
     const el = (id) => document.getElementById('pl-' + id);
 
     /** What the browser paints its own bars in: Chrome goes by the tag, Safari by the page. '' for the page's own, see tint() in host.js. */
@@ -53,7 +54,7 @@
         screen.setAttribute('aria-label', plain.getAttribute('aria-label'));
         screen.innerHTML = FIRST_FRAME;
         plain.after(screen);
-        bars(COBALT);
+        bars(ROOM);
 
         new MutationObserver((_, ready) => {
             if (!plain.classList.contains('done')) return;
@@ -81,7 +82,7 @@
         const gone = () => { screen.remove(); bars(''); };
         leaving = true;
         lap?.stop();
-        bars(PERSIMMON);
+        bars(GROUND);
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
             screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).finished.then(gone, gone);
             return;
